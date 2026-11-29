@@ -75,7 +75,11 @@
         <div class="tabla-scroll">
             <asp:GridView ID="grvPiezas" runat="server" AutoGenerateColumns="False"
                 CssClass="tabla-datos" GridLines="None"
-                EmptyDataText="Todavía no hay piezas registradas.">
+                EmptyDataText="Todavía no hay piezas registradas."
+                AllowPaging="True" PageSize="10" OnPageIndexChanging="grvPiezas_PageIndexChanging">
+                <PagerSettings Mode="NumericFirstLast" PageButtonCount="5"
+                    FirstPageText="« Primera" LastPageText="Última »" Position="Bottom" />
+                <PagerStyle CssClass="paginacion" />
                 <Columns>
                     <asp:BoundField DataField="id_pieza" HeaderText="Pieza" />
                     <asp:BoundField DataField="producto" HeaderText="Producto" />

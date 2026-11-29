@@ -34,19 +34,18 @@
                             <asp:ListItem Text="Pendiente" Value="PENDIENTE" />
                             <asp:ListItem Text="Parcial" Value="PARCIAL" />
                         </asp:DropDownList>
-                        <asp:Button ID="btnBuscar" runat="server" Text="Buscar" CssClass="boton boton-primario"
-                            OnClick="btnBuscar_Click" CausesValidation="False" />
-                        <asp:Button ID="btnVerTodos" runat="server" Text="Mostrar Todos" CssClass="boton boton-secundario"
-                            OnClick="btnVerTodos_Click" CausesValidation="False" />
                     </td>
                 </tr>
             </table>
+            <div class="acciones">
+                <asp:Button ID="btnBuscar" runat="server" Text="Buscar" CssClass="boton boton-primario"
+                    OnClick="btnBuscar_Click" CausesValidation="False" />
+                <asp:Button ID="btnVerTodos" runat="server" Text="Mostrar Todos" CssClass="boton boton-secundario"
+                    OnClick="btnVerTodos_Click" CausesValidation="False" />
+                <asp:HyperLink ID="lnkNuevo" runat="server" NavigateUrl="~/wfRegistrarPedido.aspx"
+                    CssClass="boton boton-primario">Nuevo +</asp:HyperLink>
+            </div>
         </asp:Panel>
-
-        <div class="acciones">
-            <asp:HyperLink ID="lnkNuevo" runat="server" NavigateUrl="~/wfRegistrarPedido.aspx"
-                CssClass="boton boton-primario">Nuevo +</asp:HyperLink>
-        </div>
 
         <p><asp:Label ID="lblResumen" runat="server" /></p>
         <div class="tabla-scroll">

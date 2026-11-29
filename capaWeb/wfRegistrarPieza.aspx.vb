@@ -129,6 +129,7 @@ Partial Class wfRegistrarPieza
 
             MostrarMensaje("Pieza #" & idPieza.ToString() & " registrada en el inventario.", "mensaje-ok")
             LimpiarCampos()
+            grvPiezas.PageIndex = 0
             CargarListado()
         Catch ex As Exception
             MostrarMensaje(ex.Message, "mensaje-error")
@@ -150,6 +151,12 @@ Partial Class wfRegistrarPieza
     ' ------------------------- Listado -------------------------
 
     Protected Sub btnRecargar_Click(sender As Object, e As EventArgs)
+        grvPiezas.PageIndex = 0
+        CargarListado()
+    End Sub
+
+    Protected Sub grvPiezas_PageIndexChanging(sender As Object, e As GridViewPageEventArgs)
+        grvPiezas.PageIndex = e.NewPageIndex
         CargarListado()
     End Sub
 
@@ -166,6 +173,9 @@ Partial Class wfRegistrarPieza
                 Next
                 dt = recorte
             End If
+
+            Dim totalPaginas As Integer = Math.Max(1, CInt(Math.Ceiling(dt.Rows.Count / grvPiezas.PageSize)))
+            If grvPiezas.PageIndex >= totalPaginas Then grvPiezas.PageIndex = totalPaginas - 1
 
             grvPiezas.DataSource = dt
             grvPiezas.DataBind()
