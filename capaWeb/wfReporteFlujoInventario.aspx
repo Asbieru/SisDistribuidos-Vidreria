@@ -78,15 +78,15 @@
         <table class="tabla-formulario">
             <tr>
                 <td class="etiqueta">Desde:</td>
-                <td class="dato"><asp:TextBox ID="txtDesde" runat="server" TextMode="Date" /></td>
+                <td class="dato"><asp:TextBox ID="txtDesde" runat="server" CssClass="campo campo-corto" TextMode="Date" /></td>
             </tr>
             <tr>
                 <td class="etiqueta">Hasta:</td>
-                <td class="dato"><asp:TextBox ID="txtHasta" runat="server" TextMode="Date" /></td>
+                <td class="dato"><asp:TextBox ID="txtHasta" runat="server" CssClass="campo campo-corto" TextMode="Date" /></td>
             </tr>
             <tr>
                 <td class="etiqueta">Categoría:</td>
-                <td class="dato"><asp:DropDownList ID="ddlCategoria" runat="server" /></td>
+                <td class="dato"><asp:DropDownList ID="ddlCategoria" runat="server" CssClass="campo campo-corto" /></td>
             </tr>
             <tr>
                 <td class="etiqueta">Producto:</td>
@@ -100,7 +100,7 @@
             <tr>
                 <td class="etiqueta">Ordenar por:</td>
                 <td class="dato">
-                    <asp:DropDownList ID="ddlOrden" runat="server" AutoPostBack="true"
+                    <asp:DropDownList ID="ddlOrden" runat="server" CssClass="campo campo-corto" AutoPostBack="true"
                         OnSelectedIndexChanged="ddlOrden_SelectedIndexChanged">
                         <asp:ListItem Value="FECHA_DESC">Fecha (más reciente)</asp:ListItem>
                         <asp:ListItem Value="FECHA_ASC">Fecha (más antigua)</asp:ListItem>

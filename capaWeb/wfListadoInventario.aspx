@@ -9,11 +9,11 @@
             <table class="tabla-formulario">
                 <tr>
                     <td class="etiqueta">Producto:</td>
-                    <td class="dato"><asp:TextBox ID="txtBuscar" runat="server" MaxLength="150" /></td>
+                    <td class="dato"><asp:TextBox ID="txtBuscar" runat="server" CssClass="campo campo-largo" MaxLength="150" /></td>
                 </tr>
                 <tr>
                     <td class="etiqueta">Categoría:</td>
-                    <td class="dato"><asp:DropDownList ID="ddlCategoria" runat="server" /></td>
+                    <td class="dato"><asp:DropDownList ID="ddlCategoria" runat="server" CssClass="campo campo-corto" /></td>
                 </tr>
                 <tr>
                     <td class="etiqueta"></td>
@@ -58,7 +58,7 @@
         <table class="tabla-formulario">
             <tr>
                 <td class="etiqueta">Nuevo stock mínimo:</td>
-                <td class="dato"><asp:TextBox ID="txtMinimo" runat="server" TextMode="Number" /></td>
+                <td class="dato"><asp:TextBox ID="txtMinimo" runat="server" CssClass="campo campo-corto" TextMode="Number" /></td>
             </tr>
         </table>
         <div class="acciones">

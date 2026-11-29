@@ -13,11 +13,11 @@
         <table class="tabla-formulario">
             <tr>
                 <td class="etiqueta">Mes:</td>
-                <td class="dato"><asp:DropDownList ID="ddlMes" runat="server" /></td>
+                <td class="dato"><asp:DropDownList ID="ddlMes" runat="server" CssClass="campo campo-corto" /></td>
             </tr>
             <tr>
                 <td class="etiqueta">Año:</td>
-                <td class="dato"><asp:DropDownList ID="ddlAnio" runat="server" /></td>
+                <td class="dato"><asp:DropDownList ID="ddlAnio" runat="server" CssClass="campo campo-corto" /></td>
             </tr>
         </table>
 

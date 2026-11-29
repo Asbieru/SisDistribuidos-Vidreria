@@ -11,14 +11,19 @@
         que usted elija.
     </p>
 
-    <asp:Panel ID="pnlBusqueda" runat="server" CssClass="panel">
+    <asp:Panel ID="pnlBusqueda" runat="server" CssClass="panel" DefaultButton="btnBuscarPedido">
         <h2 class="panel-titulo">Seleccionar pedido</h2>
         <table class="tabla-formulario" cellpadding="0" cellspacing="0">
             <tr>
-                <td class="etiqueta">Buscar pedido :</td>
+                <td class="etiqueta"><asp:Label runat="server" AssociatedControlID="txtBuscarPedido" Text="Buscar pedido:" /></td>
                 <td class="dato">
-                    <asp:TextBox ID="txtBuscarPedido" runat="server" CssClass="campo campo-corto"
+                    <asp:TextBox ID="txtBuscarPedido" runat="server" CssClass="campo campo-largo"
                         MaxLength="150"></asp:TextBox>
+                </td>
+            </tr>
+            <tr>
+                <td class="etiqueta"><asp:Label runat="server" AssociatedControlID="ddlEstado" Text="Estado:" /></td>
+                <td class="dato">
                     <asp:DropDownList ID="ddlEstado" runat="server" CssClass="campo campo-corto"
                         AutoPostBack="True" OnSelectedIndexChanged="ddlEstado_SelectedIndexChanged">
                         <asp:ListItem Value="" Text="Todos los estados" />
@@ -27,13 +32,16 @@
                         <asp:ListItem Value="PAGADO" Text="Pagado" />
                         <asp:ListItem Value="CANCELADO" Text="Cancelado" />
                     </asp:DropDownList>
-                    <asp:Button ID="btnBuscarPedido" runat="server" CssClass="boton boton-primario"
-                        Text="Buscar" OnClick="btnBuscarPedido_Click" CausesValidation="False" />
-                    <asp:Button ID="btnVerTodos" runat="server" CssClass="boton boton-secundario"
-                        Text="Ver todos" OnClick="btnVerTodos_Click" CausesValidation="False" />
                 </td>
             </tr>
         </table>
+
+        <div class="acciones acciones-entre-filtros-y-tabla">
+            <asp:Button ID="btnBuscarPedido" runat="server" CssClass="boton boton-primario"
+                Text="Buscar" OnClick="btnBuscarPedido_Click" CausesValidation="False" />
+            <asp:Button ID="btnVerTodos" runat="server" CssClass="boton boton-secundario"
+                Text="Ver todos" OnClick="btnVerTodos_Click" CausesValidation="False" />
+        </div>
 
         <div class="tabla-scroll">
             <asp:GridView ID="grvPedidos" runat="server" AutoGenerateColumns="False"

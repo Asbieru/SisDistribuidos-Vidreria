@@ -13,7 +13,7 @@
             <tr>
                 <td class="etiqueta"><asp:Label runat="server" AssociatedControlID="ddlEstado" Text="Estado:" /></td>
                 <td class="dato">
-                    <asp:DropDownList ID="ddlEstado" runat="server">
+                    <asp:DropDownList ID="ddlEstado" runat="server" CssClass="campo campo-corto">
                         <asp:ListItem Value="">Todos</asp:ListItem>
                         <asp:ListItem Value="PENDIENTE">Pendiente</asp:ListItem>
                         <asp:ListItem Value="PARCIAL">Parcial</asp:ListItem>
@@ -23,9 +23,9 @@
                 </td>
             </tr>
             <tr><td class="etiqueta"><asp:Label runat="server" AssociatedControlID="txtDesde" Text="Desde:" /></td>
-                <td class="dato"><asp:TextBox ID="txtDesde" runat="server" TextMode="Date" /></td></tr>
+                <td class="dato"><asp:TextBox ID="txtDesde" runat="server" CssClass="campo campo-corto" TextMode="Date" /></td></tr>
             <tr><td class="etiqueta"><asp:Label runat="server" AssociatedControlID="txtHasta" Text="Hasta:" /></td>
-                <td class="dato"><asp:TextBox ID="txtHasta" runat="server" TextMode="Date" /></td></tr>
+                <td class="dato"><asp:TextBox ID="txtHasta" runat="server" CssClass="campo campo-corto" TextMode="Date" /></td></tr>
         </table>
         <div class="acciones">
             <asp:Button ID="btnFiltrar" runat="server" Text="Filtrar" CssClass="boton boton-primario" OnClick="btnFiltrar_Click" />

@@ -9,7 +9,7 @@
             <tr>
                 <td class="etiqueta">Ordenar por:</td>
                 <td class="dato">
-                    <asp:DropDownList ID="ddlOrden" runat="server" AutoPostBack="true"
+                    <asp:DropDownList ID="ddlOrden" runat="server" CssClass="campo campo-corto" AutoPostBack="true"
                         OnSelectedIndexChanged="ddlOrden_SelectedIndexChanged">
                         <asp:ListItem Value="FECHA_DESC">Fecha (más reciente)</asp:ListItem>
                         <asp:ListItem Value="FECHA_ASC">Fecha (más antigua)</asp:ListItem>
@@ -54,7 +54,7 @@
             <tr>
                 <td class="etiqueta">Ordenar detalle por:</td>
                 <td class="dato">
-                    <asp:DropDownList ID="ddlOrdenDetalle" runat="server" AutoPostBack="true"
+                    <asp:DropDownList ID="ddlOrdenDetalle" runat="server" CssClass="campo campo-corto" AutoPostBack="true"
                         OnSelectedIndexChanged="ddlOrdenDetalle_SelectedIndexChanged">
                         <asp:ListItem Value="FECHA_DESC">Fecha (más reciente)</asp:ListItem>
                         <asp:ListItem Value="FECHA_ASC">Fecha (más antigua)</asp:ListItem>

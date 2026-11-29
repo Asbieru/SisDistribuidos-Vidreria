@@ -9,11 +9,11 @@
             <table class="tabla-formulario">
                 <tr>
                     <td class="etiqueta">Producto:</td>
-                    <td class="dato"><asp:DropDownList ID="ddlVariante" runat="server" /></td>
+                    <td class="dato"><asp:DropDownList ID="ddlVariante" runat="server" CssClass="campo campo-largo" /></td>
                 </tr>
                 <tr>
                     <td class="etiqueta">Estado:</td>
-                    <td class="dato"><asp:DropDownList ID="ddlEstado" runat="server" /></td>
+                    <td class="dato"><asp:DropDownList ID="ddlEstado" runat="server" CssClass="campo campo-corto" /></td>
                 </tr>
             </table>
         </asp:Panel>
@@ -52,20 +52,20 @@
             <tr>
                 <td class="etiqueta">Nuevo estado:</td>
                 <td class="dato">
-                    <asp:DropDownList ID="ddlNuevoEstado" runat="server" />
+                    <asp:DropDownList ID="ddlNuevoEstado" runat="server" CssClass="campo campo-corto" />
                     <asp:Button ID="btnCambiarEstado" runat="server" Text="Cambiar estado" CssClass="boton boton-primario" OnClick="btnCambiarEstado_Click" />
                 </td>
             </tr>
             <tr>
                 <td class="etiqueta">Observación:</td>
-                <td class="dato"><asp:TextBox ID="txtObservacion" runat="server" MaxLength="200" /></td>
+                <td class="dato"><asp:TextBox ID="txtObservacion" runat="server" CssClass="campo campo-largo" MaxLength="200" /></td>
             </tr>
             <tr>
                 <td class="etiqueta">Cortar (cm):</td>
                 <td class="dato">
-                    Ancho <asp:TextBox ID="txtAncho" runat="server" Width="70" />
-                    Alto <asp:TextBox ID="txtAlto" runat="server" Width="70" />
-                    Largo <asp:TextBox ID="txtLargo" runat="server" Width="70" />
+                    Ancho <asp:TextBox ID="txtAncho" runat="server" CssClass="campo" Width="70" />
+                    Alto <asp:TextBox ID="txtAlto" runat="server" CssClass="campo" Width="70" />
+                    Largo <asp:TextBox ID="txtLargo" runat="server" CssClass="campo" Width="70" />
                     <asp:Button ID="btnCortar" runat="server" Text="Cortar" CssClass="boton boton-primario" OnClick="btnCortar_Click"
                         OnClientClick="return confirm('¿Cortar la pieza? La pieza original quedará CONSUMIDA.');" />
                 </td>

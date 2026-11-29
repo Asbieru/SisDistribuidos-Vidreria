@@ -4,19 +4,25 @@
     <h1 class="titulo-pagina">Listado de Compras</h1>
     <p class="subtitulo-pagina">Consulte las compras y sus productos.</p>
     <asp:Label ID="lblMensaje" runat="server" CssClass="mensaje-error" />
-    <asp:Panel ID="pnlListado" runat="server" CssClass="panel">
+    <asp:Panel ID="pnlListado" runat="server" CssClass="panel" DefaultButton="btnBuscar">
         <table class="tabla-formulario">
             <tr>
-                <td class="etiqueta">Proveedor:</td>
+                <td class="etiqueta"><asp:Label runat="server" AssociatedControlID="txtProveedor" Text="Proveedor:" /></td>
                 <td class="dato">
-                    <asp:TextBox ID="txtProveedor" runat="server" MaxLength="150" />
-                    <asp:Button ID="btnBuscar" runat="server" Text="Buscar" CssClass="boton boton-primario" OnClick="btnBuscar_Click" />
+                    <asp:TextBox ID="txtProveedor" runat="server" CssClass="campo campo-largo" MaxLength="150" />
                 </td>
             </tr>
-            <tr><td class="etiqueta">Desde:</td><td><asp:TextBox ID="txtDesde" runat="server" TextMode="Date" /></td></tr>
-            <tr><td class="etiqueta">Hasta:</td><td><asp:TextBox ID="txtHasta" runat="server" TextMode="Date" /></td></tr>
+            <tr>
+                <td class="etiqueta"><asp:Label runat="server" AssociatedControlID="txtDesde" Text="Desde:" /></td>
+                <td class="dato"><asp:TextBox ID="txtDesde" runat="server" CssClass="campo campo-corto" TextMode="Date" /></td>
+            </tr>
+            <tr>
+                <td class="etiqueta"><asp:Label runat="server" AssociatedControlID="txtHasta" Text="Hasta:" /></td>
+                <td class="dato"><asp:TextBox ID="txtHasta" runat="server" CssClass="campo campo-corto" TextMode="Date" /></td>
+            </tr>
         </table>
         <div class="acciones">
+            <asp:Button ID="btnBuscar" runat="server" Text="Buscar" CssClass="boton boton-primario" OnClick="btnBuscar_Click" />
             <asp:Button ID="btnVerTodas" runat="server" Text="Ver todas" CssClass="boton boton-secundario" OnClick="btnVerTodas_Click" />
             <asp:HyperLink ID="lnkRegistro" runat="server" NavigateUrl="~/wfRegistrarCompras.aspx" CssClass="boton boton-secundario">Registrar Compra</asp:HyperLink>
         </div>

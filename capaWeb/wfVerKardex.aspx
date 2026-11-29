@@ -9,10 +9,10 @@
             <table class="tabla-formulario">
                 <tr>
                     <td class="etiqueta">Producto:</td>
-                    <td class="dato"><asp:DropDownList ID="ddlVariante" runat="server" /></td>
+                    <td class="dato"><asp:DropDownList ID="ddlVariante" runat="server" CssClass="campo campo-largo" /></td>
                 </tr>
-                <tr><td class="etiqueta">Desde:</td><td><asp:TextBox ID="txtDesde" runat="server" TextMode="Date" /></td></tr>
-                <tr><td class="etiqueta">Hasta:</td><td><asp:TextBox ID="txtHasta" runat="server" TextMode="Date" /></td></tr>
+                <tr><td class="etiqueta">Desde:</td><td class="dato"><asp:TextBox ID="txtDesde" runat="server" CssClass="campo campo-corto" TextMode="Date" /></td></tr>
+                <tr><td class="etiqueta">Hasta:</td><td class="dato"><asp:TextBox ID="txtHasta" runat="server" CssClass="campo campo-corto" TextMode="Date" /></td></tr>
             </table>
         </asp:Panel>
         <div class="acciones">

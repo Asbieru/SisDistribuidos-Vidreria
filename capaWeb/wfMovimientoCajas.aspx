@@ -10,15 +10,15 @@
                 <tr>
                     <td class="etiqueta">Producto:</td>
                     <td class="dato">
-                        <asp:TextBox ID="txtBuscar" runat="server" MaxLength="150" />
-                        <asp:Button ID="btnBuscar" runat="server" Text="Buscar" CssClass="boton boton-primario" OnClick="btnBuscar_Click" />
+                        <asp:TextBox ID="txtBuscar" runat="server" CssClass="campo campo-largo" MaxLength="150" />
                     </td>
                 </tr>
             </table>
+            <div class="acciones">
+                <asp:Button ID="btnBuscar" runat="server" Text="Buscar" CssClass="boton boton-primario" OnClick="btnBuscar_Click" />
+                <asp:HyperLink ID="lnkInventario" runat="server" NavigateUrl="~/wfListadoInventario.aspx" CssClass="boton boton-secundario">Volver al inventario</asp:HyperLink>
+            </div>
         </asp:Panel>
-        <div class="acciones">
-            <asp:HyperLink ID="lnkInventario" runat="server" NavigateUrl="~/wfListadoInventario.aspx" CssClass="boton boton-secundario">Volver al inventario</asp:HyperLink>
-        </div>
         <p><asp:Label ID="lblResumen" runat="server" /></p>
         <div class="tabla-scroll">
             <asp:GridView ID="grvCajas" runat="server" AutoGenerateColumns="False" CssClass="tabla-datos"
@@ -49,7 +49,7 @@
             <tr>
                 <td class="etiqueta">Tipo:</td>
                 <td class="dato">
-                    <asp:DropDownList ID="ddlTipo" runat="server">
+                    <asp:DropDownList ID="ddlTipo" runat="server" CssClass="campo campo-corto">
                         <asp:ListItem Value="COMPRA">Entrada (compra)</asp:ListItem>
                         <asp:ListItem Value="VENTA">Salida (venta)</asp:ListItem>
                         <asp:ListItem Value="DEFECTO">Salida por defecto</asp:ListItem>
@@ -59,11 +59,11 @@
             </tr>
             <tr>
                 <td class="etiqueta">Cantidad:</td>
-                <td class="dato"><asp:TextBox ID="txtCantidad" runat="server" TextMode="Number" /></td>
+                <td class="dato"><asp:TextBox ID="txtCantidad" runat="server" CssClass="campo campo-corto" TextMode="Number" /></td>
             </tr>
             <tr>
                 <td class="etiqueta">Observación:</td>
-                <td class="dato"><asp:TextBox ID="txtObservacion" runat="server" MaxLength="200" /></td>
+                <td class="dato"><asp:TextBox ID="txtObservacion" runat="server" CssClass="campo campo-largo" MaxLength="200" /></td>
             </tr>
         </table>
         <p>En "Ajuste a conteo físico" la cantidad es el stock real contado: el stock pasa a ser exactamente ese número.</p>

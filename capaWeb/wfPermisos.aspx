@@ -23,7 +23,7 @@
             <tr>
                 <td class="dato">
                     <strong>Permisos disponibles:</strong><br />
-                    <asp:ListBox ID="lstDisponibles" runat="server" SelectionMode="Multiple" Rows="10" Width="260px" />
+                    <asp:ListBox ID="lstDisponibles" runat="server" CssClass="campo campo-corto" SelectionMode="Multiple" Rows="10" />
                 </td>
                 <td class="dato texto-centro">
                     <asp:Button ID="btnAgregar" runat="server" Text="AGREGAR &gt;&gt;" CssClass="boton boton-secundario" /><br /><br />
@@ -31,7 +31,7 @@
                 </td>
                 <td class="dato">
                     <strong>Permisos asignados:</strong><br />
-                    <asp:ListBox ID="lstAsignados" runat="server" SelectionMode="Multiple" Rows="10" Width="260px" />
+                    <asp:ListBox ID="lstAsignados" runat="server" CssClass="campo campo-corto" SelectionMode="Multiple" Rows="10" />
                 </td>
             </tr>
         </table>

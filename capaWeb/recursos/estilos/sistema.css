@@ -498,6 +498,15 @@ textarea.campo {
     font-size: 15px;
 }
 
+input.campo[type="date"] {
+    color-scheme: dark;
+}
+
+.tema-claro input.campo[type="date"],
+.tema-azulclaro input.campo[type="date"] {
+    color-scheme: light;
+}
+
 .campo:focus {
     outline: 2px solid var(--dorado);
     outline-offset: 1px;
@@ -566,6 +575,13 @@ input.importe-total {
     margin-top: 18px;
     padding-top: 14px;
     border-top: 1px solid var(--borde);
+}
+
+.acciones-entre-filtros-y-tabla {
+    margin: 0 0 14px;
+    padding: 14px 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--borde);
 }
 
 /* ---------------- Tablas de datos y formularios ---------------- */

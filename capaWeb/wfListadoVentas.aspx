@@ -4,21 +4,20 @@
     <h1 class="titulo-pagina">Listado de Ventas</h1>
     <p class="subtitulo-pagina">Consulte los pedidos, cobros y saldos.</p>
     <asp:Label ID="lblMensaje" runat="server" CssClass="mensaje-error" />
-    <asp:Panel ID="pnlListado" runat="server" CssClass="panel">
+    <asp:Panel ID="pnlListado" runat="server" CssClass="panel" DefaultButton="btnBuscar">
         <table class="tabla-formulario">
             <tr>
                 <td class="etiqueta">Cliente:</td>
                 <td class="dato">
-                    <asp:TextBox ID="txtCliente" runat="server" MaxLength="150" />
-                    <asp:Button ID="btnBuscar" runat="server" Text="Buscar" CssClass="boton boton-primario" OnClick="btnBuscar_Click" />
+                    <asp:TextBox ID="txtCliente" runat="server" CssClass="campo campo-largo" MaxLength="150" />
                 </td>
             </tr>
-            <tr><td class="etiqueta">Desde:</td><td class="dato"><asp:TextBox ID="txtDesde" runat="server" TextMode="Date" /></td></tr>
-            <tr><td class="etiqueta">Hasta:</td><td class="dato"><asp:TextBox ID="txtHasta" runat="server" TextMode="Date" /></td></tr>
+            <tr><td class="etiqueta">Desde:</td><td class="dato"><asp:TextBox ID="txtDesde" runat="server" CssClass="campo campo-corto" TextMode="Date" /></td></tr>
+            <tr><td class="etiqueta">Hasta:</td><td class="dato"><asp:TextBox ID="txtHasta" runat="server" CssClass="campo campo-corto" TextMode="Date" /></td></tr>
             <tr>
                 <td class="etiqueta">Estado de pago:</td>
                 <td class="dato">
-                    <asp:DropDownList ID="ddlEstado" runat="server">
+                    <asp:DropDownList ID="ddlEstado" runat="server" CssClass="campo campo-corto">
                         <asp:ListItem Value="TODOS">Todos</asp:ListItem>
                         <asp:ListItem Value="PENDIENTE">Pendiente</asp:ListItem>
                         <asp:ListItem Value="PARCIAL">Parcial</asp:ListItem>
@@ -29,6 +28,7 @@
             </tr>
         </table>
         <div class="acciones">
+            <asp:Button ID="btnBuscar" runat="server" Text="Buscar" CssClass="boton boton-primario" OnClick="btnBuscar_Click" />
             <asp:Button ID="btnVerTodas" runat="server" Text="Ver todas" CssClass="boton boton-secundario" OnClick="btnVerTodas_Click" />
         </div>
         <p><asp:Label ID="lblResultados" runat="server" /></p>
