@@ -324,8 +324,8 @@ CREATE TABLE dbo.pedido_item (
         CONSTRAINT ck_item_estado CHECK (estado IN ('PENDIENTE','EN_PROCESO','COMPLETADO','CANCELADO')),
     subtotal     DECIMAL(10,2) NOT NULL DEFAULT 0,
     precio_materiales DECIMAL(10,2) NULL,   -- suma de los pedido_detalle (vidrio + aluminio + tornillos)
-    costo_extra       DECIMAL(10,2) NOT NULL DEFAULT 0,  -- silicona+transporte, editable, precargado desde tarifas_ventana
-    mano_obra         DECIMAL(10,2) NOT NULL DEFAULT 0,  -- 100% manual, sin sugerencia
+    costo_extra       DECIMAL(10,2) NOT NULL DEFAULT 0,  -- importe final editable, con sugerencia según las reglas del pedido
+    mano_obra         DECIMAL(10,2) NOT NULL DEFAULT 0,  -- importe final editable, con sugerencia según las reglas del pedido
     total             DECIMAL(10,2) NULL,
     CONSTRAINT fk_item_pedido FOREIGN KEY (id_pedido)
         REFERENCES dbo.pedidos(id_pedido) ON DELETE CASCADE
@@ -426,6 +426,36 @@ CREATE TABLE dbo.pedido_detalle_medida (
     CONSTRAINT fk_medida_detalle FOREIGN KEY (id_detalle)
         REFERENCES dbo.pedido_detalle(id_detalle) ON DELETE CASCADE
 );
+GO
+
+-- Reglas de Extras y Mano de obra por precio de materiales
+BEGIN TRY
+    BEGIN TRANSACTION;
+    IF OBJECT_ID(N'dbo.reglas_importes_pedido', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.reglas_importes_pedido (
+            id_regla INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+            concepto VARCHAR(12) NOT NULL CHECK (concepto IN ('EXTRA', 'MANO_OBRA')),
+            tipo VARCHAR(8) NOT NULL CHECK (tipo IN ('ALUMINIO', 'VIDRIO', 'VENTANA')),
+            maximo_material DECIMAL(10,2) NOT NULL CHECK (maximo_material > 0),
+            importe DECIMAL(10,2) NOT NULL CHECK (importe >= 0),
+            version_fila ROWVERSION NOT NULL,
+            CONSTRAINT uq_reglas_importes_pedido UNIQUE (concepto, tipo, maximo_material)
+        );
+
+        INSERT INTO dbo.reglas_importes_pedido (concepto, tipo, maximo_material, importe)
+        SELECT c.concepto, t.tipo, t.maximo_material, t.importe
+        FROM (VALUES ('EXTRA'), ('MANO_OBRA')) AS c(concepto)
+        CROSS JOIN (VALUES ('ALUMINIO', 8, 5), ('VIDRIO', 10, 6), ('VENTANA', 10, 10))
+            AS t(tipo, maximo_material, importe);
+    END;
+
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
 GO
 
 -- ------------------------------------------------------------
@@ -2261,7 +2291,8 @@ FROM (VALUES
     (N'COMPRAS',    N'Compras',              N'Registrar y ver compras'),
     (N'PEDIDOS',    N'Pedidos y ventas',     N'Cotizar, registrar pedidos y ver ventas'),
     (N'PAGOS',      N'Pagos',                N'Registrar pagos y comprobantes'),
-    (N'REPORTES',   N'Reportes',             N'Ver los reportes del negocio')
+    (N'REPORTES',   N'Reportes',             N'Ver los reportes del negocio'),
+    (N'REGLAS_IMPORTES_PEDIDO', N'Importes recomendados para pedidos', N'Configurar las recomendaciones de extras y mano de obra')
 ) AS v(codigo, nombre, descripcion)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.tipo_permiso t WHERE t.codigo = v.codigo);
 GO
@@ -2275,6 +2306,7 @@ FROM (VALUES
     (N'ADMINISTRADOR', N'INVENTARIO'),(N'ADMINISTRADOR', N'COMPRAS'),
     (N'ADMINISTRADOR', N'PEDIDOS'),   (N'ADMINISTRADOR', N'PAGOS'),
     (N'ADMINISTRADOR', N'REPORTES'),
+    (N'ADMINISTRADOR', N'REGLAS_IMPORTES_PEDIDO'),
     (N'VENDEDOR', N'CLIENTES'),   (N'VENDEDOR', N'INVENTARIO'),
     (N'VENDEDOR', N'COMPRAS'),    (N'VENDEDOR', N'PEDIDOS'),
     (N'VENDEDOR', N'PAGOS')

@@ -361,6 +361,17 @@ Public Class Pedido
                 Convert.ToDecimal(d("Item2"), Globalization.CultureInfo.InvariantCulture))
     End Function
 
+    Public Function ListarReglasImportes() As DataTable
+        Return ServicioWeb.Tabla(ServicioWeb.Ejecutar("Pedido", "ListarReglasImportes", Nothing))
+    End Function
+
+    Public Sub CambiarReglaImporte(cambio As CambioReglaPedido)
+        Dim contenido As String = New System.Web.Script.Serialization.JavaScriptSerializer().Serialize(cambio)
+        Dim fecha As Long = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+        Dim firma As String = FirmaReglasPedido.Firmar(contenido, fecha)
+        ServicioWeb.Ejecutar("WSLibrerias", "CambiarReglaImporte", New Object() {contenido, fecha, firma})
+    End Sub
+
     Public Function Registrar(idCliente As Integer, idUsuario As Integer, items As List(Of ItemPedidoDTO)) As Integer
         Return ServicioWeb.Valor(Of Integer)(ServicioWeb.Ejecutar("Pedido", "Registrar",
             New Object() {idCliente, idUsuario, items}))

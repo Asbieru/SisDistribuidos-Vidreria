@@ -14,6 +14,7 @@ Partial Class wfRegistrarPedido
     Private ReadOnly objProducto As New Producto()
     Private ReadOnly objVariante As New ProductoVariante()
     Private ReadOnly objPieza As New InventarioPieza()
+    Private reglasImportes As DataTable
 
     Private Const TOLERANCIA_CM As Decimal = 0.01D
     Private Const VENTANA_ANCHO_MINIMO_CM As Decimal = 105D
@@ -378,7 +379,6 @@ Partial Class wfRegistrarPedido
         txtProducto.Text = ""
         CargarProductos(CategoriaDeTipo(TipoSeleccionado()), "")
         CargarEspesores(0)
-        txtExtra.Text = "0.00"
         MostrarMensajeItem("", "")
         AplicarVisibilidadItem()
         CalcularVistaItem(True)
@@ -464,14 +464,13 @@ Partial Class wfRegistrarPedido
         fila.Style("display") = If(visible, "", "none")
     End Sub
 
-    ' Recalcula materiales, extras sugeridos y total como hace frmRegistrarPedido.
-    Private Sub CalcularVistaItem(recalcularExtra As Boolean)
+    Private Sub CalcularVistaItem(actualizarImportes As Boolean)
         Try
             Dim tipo As String = TipoSeleccionado()
             Dim idProducto As Integer = IdProductoSeleccionado()
             Dim materiales As Decimal = 0D
-            Dim extra As Decimal = 0D
-            Dim manoObra As Decimal = LeerDecimal(txtManoObra.Text)
+            Dim anchoTarifa As Decimal = 0D
+            Dim altoTarifa As Decimal = 0D
             Dim unidad As String = ""
 
             If tipo = "VIDRIO" Then
@@ -484,9 +483,8 @@ Partial Class wfRegistrarPedido
                 If ancho > 0D AndAlso alto > 0D AndAlso precio > 0D Then
                     materiales = Math.Round(alto * ancho / 900D * precio, 2)
                 End If
-                If ancho > 0D AndAlso alto > 0D Then
-                    extra = objPedido.TarifaSugerida(ancho, alto).silicona
-                End If
+                anchoTarifa = ancho
+                altoTarifa = alto
             ElseIf tipo = "ALUMINIO" Then
                 Dim largo As Decimal = LeerDecimal(txtLargo.Text)
                 unidad = "CM_LINEAL"
@@ -508,17 +506,8 @@ Partial Class wfRegistrarPedido
                 If anchoMayor > 0D AndAlso altoMayor > 0D AndAlso precio > 0D Then
                     materiales = Math.Round(altoMayor * anchoMayor / 900D * precio, 2)
                 End If
-                If anchoMayor > 0D AndAlso altoMayor > 0D Then
-                    Dim tarifa = objPedido.TarifaSugerida(anchoMayor, altoMayor)
-                    extra = tarifa.aluminio + tarifa.silicona
-                End If
-
-                Dim color As String = ddlColorAluminio.SelectedValue
-                If color.Equals("NEGRO", StringComparison.OrdinalIgnoreCase) Then
-                    extra *= 1.02D
-                ElseIf color.Equals("MADERA", StringComparison.OrdinalIgnoreCase) Then
-                    extra *= 1.05D
-                End If
+                anchoTarifa = anchoMayor
+                altoTarifa = altoMayor
 
                 If ddlTipoItem.SelectedValue.IndexOf("sin alero", StringComparison.OrdinalIgnoreCase) >= 0 Then
                     txtAlero.Text = ""
@@ -528,15 +517,95 @@ Partial Class wfRegistrarPedido
             End If
 
             txtPrecioMateriales.Text = materiales.ToString("0.00", CultureInfo.InvariantCulture)
-            If recalcularExtra Then txtExtra.Text = extra.ToString("0.00", CultureInfo.InvariantCulture)
+            Dim extraRecomendado As Decimal? = Nothing
+            Dim manoObraRecomendada As Decimal? = Nothing
+            If materiales > 0D Then
+                BuscarRecomendaciones(tipo, materiales, extraRecomendado, manoObraRecomendada)
+            End If
+            MostrarImporteRecomendado(lblExtraRecomendado, extraRecomendado)
+            MostrarImporteRecomendado(lblManoObraRecomendada, manoObraRecomendada)
 
-            Dim extras As Decimal = LeerDecimal(txtExtra.Text)
+            If actualizarImportes AndAlso IndiceEditando < 0 Then
+                If EsImporteAutomatico(txtExtra) Then
+                    Dim extra As Decimal = If(extraRecomendado, ExtraPorPerimetro(tipo, anchoTarifa, altoTarifa))
+                    AsignarImporteAutomatico(txtExtra, extra)
+                End If
+                If EsImporteAutomatico(txtManoObra) Then
+                    AsignarImporteAutomatico(txtManoObra, manoObraRecomendada.GetValueOrDefault())
+                End If
+            End If
+
+            Dim extras As Decimal = LeerImporteItem(txtExtra.Text)
+            Dim manoObra As Decimal = LeerImporteItem(txtManoObra.Text)
             txtTotalItem.Text = Redondear(materiales + extras + manoObra).ToString("0", CultureInfo.InvariantCulture)
             lblUnidad.Text = unidad
         Catch
             ' La vista puede estar a medio llenar mientras se cambia de tipo;
             ' los errores reales se muestran al intentar agregar el item.
         End Try
+    End Sub
+
+    Private Sub BuscarRecomendaciones(tipo As String, materiales As Decimal, ByRef extra As Decimal?, ByRef manoObra As Decimal?)
+        If reglasImportes Is Nothing Then
+            Try
+                reglasImportes = objPedido.ListarReglasImportes()
+            Catch
+                ' El pedido todavía se puede cotizar si el servicio de reglas no está disponible.
+                reglasImportes = New DataTable()
+            End Try
+        End If
+
+        ' El servicio devuelve las reglas ordenadas por máximo dentro de cada grupo.
+        For Each fila As DataRow In reglasImportes.Rows
+            If CStr(fila("tipo")) <> tipo OrElse CDec(fila("maximo_material")) < materiales Then Continue For
+            Select Case CStr(fila("concepto"))
+                Case "EXTRA"
+                    If Not extra.HasValue Then extra = CDec(fila("importe"))
+                Case "MANO_OBRA"
+                    If Not manoObra.HasValue Then manoObra = CDec(fila("importe"))
+            End Select
+            If extra.HasValue AndAlso manoObra.HasValue Then Exit For
+        Next
+    End Sub
+
+    Private Shared Sub MostrarImporteRecomendado(etiqueta As Label, importe As Decimal?)
+        etiqueta.Visible = importe.HasValue
+        If importe.HasValue Then etiqueta.Text = "Recomendado: S/. " & importe.Value.ToString("0.00", CultureInfo.InvariantCulture)
+    End Sub
+
+    Private Function ExtraPorPerimetro(tipo As String, ancho As Decimal, alto As Decimal) As Decimal
+        If tipo = "ALUMINIO" OrElse ancho <= 0D OrElse alto <= 0D Then Return 0D
+
+        Try
+            Dim tarifa = objPedido.TarifaSugerida(ancho, alto)
+            If tipo = "VIDRIO" Then Return tarifa.silicona
+
+            Dim extra As Decimal = tarifa.aluminio + tarifa.silicona
+            Select Case ddlColorAluminio.SelectedValue.ToUpperInvariant()
+                Case "NEGRO"
+                    Return extra * 1.02D
+                Case "MADERA"
+                    Return extra * 1.05D
+                Case Else
+                    Return extra
+            End Select
+        Catch
+            Return LeerImporteItem(txtExtra.Text)
+        End Try
+    End Function
+
+    Private Function EsImporteAutomatico(caja As TextBox) As Boolean
+        Dim claveManual As String = "manual_" & caja.ID
+        If Convert.ToBoolean(ViewState(claveManual)) Then Return False
+        If caja.Text = Convert.ToString(ViewState("automatico_" & caja.ID)) Then Return True
+
+        ViewState(claveManual) = True
+        Return False
+    End Function
+
+    Private Sub AsignarImporteAutomatico(caja As TextBox, importe As Decimal)
+        caja.Text = importe.ToString("0.00", CultureInfo.InvariantCulture)
+        ViewState("automatico_" & caja.ID) = caja.Text
     End Sub
 
     Private Function PrecioVidrio(idProducto As Integer, espesor As Decimal?) As Decimal
@@ -596,6 +665,7 @@ Partial Class wfRegistrarPedido
     Protected Sub btnAgregarItem_Click(sender As Object, e As EventArgs)
         MostrarMensajeItem("", "")
         SincronizarCombos()
+        CalcularVistaItem(True)
 
         Dim tipo As String = TipoSeleccionado()
         Dim idProducto As Integer = IdProductoSeleccionado()
@@ -604,9 +674,9 @@ Partial Class wfRegistrarPedido
             Return
         End If
 
-        Dim materiales As Decimal = LeerDecimal(txtPrecioMateriales.Text)
-        Dim extras As Decimal = LeerDecimal(txtExtra.Text)
-        Dim manoObra As Decimal = LeerDecimal(txtManoObra.Text)
+        Dim materiales As Decimal = LeerImporteItem(txtPrecioMateriales.Text)
+        Dim extras As Decimal = LeerImporteItem(txtExtra.Text)
+        Dim manoObra As Decimal = LeerImporteItem(txtManoObra.Text)
         If extras < 0D OrElse manoObra < 0D Then
             MostrarMensajeItem("Extras y mano de obra deben ser números desde cero.", "mensaje-error")
             Return
@@ -1024,8 +1094,10 @@ Partial Class wfRegistrarPedido
         chbAlto2.Checked = False
         chbTresAncho.Checked = False
         chbTresAlto.Checked = False
-        txtExtra.Text = "0.00"
-        txtManoObra.Text = "0.00"
+        ViewState.Remove("manual_" & txtExtra.ID)
+        ViewState.Remove("manual_" & txtManoObra.ID)
+        AsignarImporteAutomatico(txtExtra, 0D)
+        AsignarImporteAutomatico(txtManoObra, 0D)
         btnAgregarItem.Text = "Agregar ítem"
         btnCancelarItemEdicion.Visible = False
         AplicarVisibilidadItem()
@@ -1307,6 +1379,8 @@ Partial Class wfRegistrarPedido
             AsignarSiViene("derecha", txtDerecha)
             AsignarSiViene("extra", txtExtra)
             AsignarSiViene("manoObra", txtManoObra)
+            If Not String.IsNullOrWhiteSpace(Request.QueryString("extra")) Then ViewState("manual_" & txtExtra.ID) = True
+            If Not String.IsNullOrWhiteSpace(Request.QueryString("manoObra")) Then ViewState("manual_" & txtManoObra.ID) = True
 
             If tipo = "VENTANA" Then
                 chbTresAncho.Checked = True
@@ -1325,7 +1399,6 @@ Partial Class wfRegistrarPedido
             End If
 
             AplicarVisibilidadItem()
-            CalcularVistaItem(True)
             btnAgregarItem_Click(Nothing, EventArgs.Empty)
         Catch ex As Exception
             MostrarMensajeItem("No se pudo precargar la cotización: " & ex.Message, "mensaje-error")
@@ -1438,6 +1511,13 @@ Partial Class wfRegistrarPedido
         Dim valor As Decimal
         If TryParseDecimal(texto, valor) Then Return valor
         Return 0D
+    End Function
+
+    Private Function LeerImporteItem(texto As String) As Decimal
+        Dim valor As Decimal
+        Dim formato As NumberStyles = NumberStyles.AllowLeadingSign Or NumberStyles.AllowDecimalPoint
+        If Decimal.TryParse(texto.Trim().Replace(","c, "."c), formato, CultureInfo.InvariantCulture, valor) Then Return valor
+        Return LeerDecimal(texto)
     End Function
 
     Private Function LeerDecimalNullable(texto As String) As Decimal?

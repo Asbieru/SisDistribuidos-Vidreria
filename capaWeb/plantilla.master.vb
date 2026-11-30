@@ -3,6 +3,12 @@
 Partial Class plantilla
     Inherits System.Web.UI.MasterPage
 
+    Protected Const NombreSistema As String = "Vidriería Percy"
+
+    Protected Sub Page_PreRender(sender As Object, e As EventArgs) Handles Me.PreRender
+        Page.Title = If(String.IsNullOrWhiteSpace(Page.Title), NombreSistema, Page.Title & " - " & NombreSistema)
+    End Sub
+
     ' Tema activo de la sesion. Se guarda en la tabla usuario_preferencias
     ' igual que en la capaPresentacion.
     Protected ReadOnly Property TemaActual As String
@@ -113,6 +119,10 @@ Partial Class plantilla
         Return PermisosUsuario().Contains(codigo)
     End Function
 
+    Private Function PuedeConfigurarImportesPedido() As Boolean
+        Return EsAdministrador() AndAlso Tiene("REGLAS_IMPORTES_PEDIDO")
+    End Function
+
     ' Qué permiso pide cada página. Las que no están en la lista (Inicio,
     ' Modificar Contraseña...) las puede abrir cualquier usuario conectado.
     Private Function PuedeEntrar(pagina As String) As Boolean
@@ -121,6 +131,8 @@ Partial Class plantilla
                 Return Tiene("COMPRAS")
             Case "wfregistrarpedido.aspx"
                 Return Tiene("PEDIDOS")
+            Case "wfreglasimportespedido.aspx"
+                Return PuedeConfigurarImportesPedido()
             Case "wfregistrarpago.aspx"
                 Return Tiene("PAGOS")
             Case "wflistadoventas.aspx"
@@ -147,6 +159,7 @@ Partial Class plantilla
     ' Arma el menú según el usuario que ingresó: el ADMINISTRADOR ve todas las opciones
     ' y el VENDEDOR solo las suyas. Es la misma lógica que aplicarPermisos() de MenuInicio.
     Private Sub AplicarPermisos()
+        lnkReglasImportesPedido.Visible = PuedeConfigurarImportesPedido()
         ' Mantenimiento
         lnkUsuarios.Visible = Tiene("USUARIOS")
         lnkPermisos.Visible = Tiene("PERMISOS")

@@ -10,7 +10,7 @@
         ' Label no codifica el texto, por eso se codifica antes de mostrarlo.
         Dim moduloSeguro As String = Server.HtmlEncode(modulo.Trim())
 
-        Page.Title = moduloSeguro & " - SISCORP"
+        Page.Title = moduloSeguro
         lblModulo.Text = moduloSeguro
         lblDetalle.Text = moduloSeguro
         lblUsuarioModulo.Text = Server.HtmlEncode(If(Session("usuario") Is Nothing, "", Session("usuario").ToString()))

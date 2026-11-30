@@ -60,8 +60,8 @@
                                     </asp:HyperLink>
                                 </td>
                                 <td class="cabecera-texto">
-                                    <h1>SISCORP</h1>
-                                    <p>Sistema de control comercial, inventario y ventas de vidrieria</p>
+                                    <h1><%= NombreSistema %></h1>
+                                    <p>Gestión comercial, inventario y ventas</p>
                                 </td>
                             </tr>
                         </table>
@@ -166,6 +166,9 @@
                                 CssClass="menu-grupo-titulo menu-grupo-toggle" CommandArgument="configuracion"
                                 OnCommand="ToggleMenuGroup">Configuración</asp:LinkButton>
                             <asp:Panel ID="pnlConfiguracionItems" runat="server" CssClass="menu-grupo-contenido">
+                                <asp:HyperLink ID="lnkReglasImportesPedido" runat="server"
+                                    NavigateUrl="~/wfReglasImportesPedido.aspx"
+                                    CssClass="menu-opcion">Importes recomendados para pedidos</asp:HyperLink>
                                 <asp:HyperLink ID="lnkCambiarContrasena" runat="server"
                                     NavigateUrl="~/wfCambiarContrasena.aspx"
                                     CssClass="menu-opcion">Modificar Contraseña</asp:HyperLink>

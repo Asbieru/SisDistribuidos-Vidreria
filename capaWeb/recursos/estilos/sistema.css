@@ -1,5 +1,5 @@
 ﻿/* ============================================================
-   SISCORP - Hoja de estilos unica para toda la capa web
+   Vidriería Percy - Hoja de estilos única para toda la capa web
    Mantiene el estilo de la capaPresentacion: tablas, menu
    lateral, colores negro/gris/dorado y temas de color.
    ============================================================ */
@@ -362,6 +362,21 @@ table.pagina {
     font-size: 17px;
     font-weight: bold;
     margin: 20px 0 8px 0;
+}
+
+/* Titulo plegable de las secciones (por ejemplo, reglas de importes). */
+.seccion-toggle {
+    display: block;
+    width: 100%;
+    color: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.seccion-toggle:hover {
+    color: var(--dorado);
+    text-decoration: underline;
 }
 
 .mensaje-error {

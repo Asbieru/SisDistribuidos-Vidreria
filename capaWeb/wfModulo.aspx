@@ -7,7 +7,7 @@
     <h1 class="titulo-pagina">
         <asp:Label ID="lblModulo" runat="server"></asp:Label>
     </h1>
-    <p class="subtitulo-pagina">Módulo del sistema SISCORP</p>
+    <p class="subtitulo-pagina">Módulo de Vidriería Percy</p>
 
     <div class="panel">
         <h2 class="panel-titulo">Módulo en construcción</h2>

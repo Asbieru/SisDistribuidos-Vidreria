@@ -182,6 +182,51 @@ Public Class Pedido
         Return (CDec(dt.Rows(0)("costo_aluminio")), CDec(dt.Rows(0)("costo_silicona")))
     End Function
 
+    Public Function ListarReglasImportes() As DataTable
+        Return objMan.consultarConParametros(
+            "SELECT id_regla, concepto, tipo, maximo_material, importe, version_fila " &
+            "FROM dbo.reglas_importes_pedido ORDER BY concepto, tipo, maximo_material")
+    End Function
+
+    Public Sub CambiarReglaImporte(id As Integer, version As Byte(), concepto As String, tipo As String,
+                                  maximo As Decimal, importe As Decimal, eliminar As Boolean)
+        If concepto <> "EXTRA" AndAlso concepto <> "MANO_OBRA" Then
+            Throw New ArgumentException("Seleccione un concepto válido.")
+        End If
+        If tipo <> "ALUMINIO" AndAlso tipo <> "VIDRIO" AndAlso tipo <> "VENTANA" Then
+            Throw New ArgumentException("Seleccione un tipo de ítem válido.")
+        End If
+        If id < 0 OrElse (id = 0 AndAlso eliminar) OrElse
+           (id > 0 AndAlso (version Is Nothing OrElse version.Length <> 8)) Then
+            Throw New ArgumentException("La regla seleccionada no es válida.")
+        End If
+        If Not eliminar AndAlso (maximo <= 0D OrElse maximo > 99999999.99D OrElse
+                                 importe < 0D OrElse importe > 99999999.99D OrElse
+                                 Decimal.Round(maximo, 2) <> maximo OrElse Decimal.Round(importe, 2) <> importe) Then
+            Throw New ArgumentException("Ingrese un máximo positivo y un importe desde cero, con hasta dos decimales.")
+        End If
+
+        Const reglaActual As String = "WHERE id_regla = @id AND concepto = @concepto AND tipo = @tipo AND version_fila = @version; "
+        Dim sql As String
+        If eliminar Then
+            sql = "DELETE FROM dbo.reglas_importes_pedido " & reglaActual
+        ElseIf id = 0 Then
+            sql = "INSERT INTO dbo.reglas_importes_pedido (concepto, tipo, maximo_material, importe) " &
+                  "VALUES (@concepto, @tipo, @maximo, @importe); "
+        Else
+            sql = "UPDATE dbo.reglas_importes_pedido SET maximo_material = @maximo, importe = @importe " & reglaActual
+        End If
+
+        objMan.ejecutarConParametros(
+            "BEGIN TRY " & sql &
+            "IF @@ROWCOUNT = 0 THROW 50401, 'La regla cambió. Recargue la página y vuelva a intentarlo.', 1; " &
+            "END TRY BEGIN CATCH " &
+            "IF ERROR_NUMBER() IN (2601, 2627) THROW 50402, 'Ya existe una regla con ese máximo para este tipo.', 1; " &
+            "THROW; END CATCH;",
+            New Dictionary(Of String, Object) From {{"id", id}, {"version", version}, {"concepto", concepto},
+                                                   {"tipo", tipo}, {"maximo", maximo}, {"importe", importe}})
+    End Sub
+
     ' Registra el pedido completo (todos los items con sus detalles) en una sola transaccion
     Public Function Registrar(idCliente As Integer, idUsuario As Integer, items As List(Of ItemPedidoDTO)) As Integer
         Dim tblItems As New DataTable

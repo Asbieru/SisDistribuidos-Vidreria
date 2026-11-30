@@ -376,7 +376,8 @@ Public Class WSLibrerias
         {"Cliente", "Listar,Buscar,Obtener,Insertar,Actualizar,DocumentoCoincidente,Historial,PagosDePedido,TienePedidos,Eliminar,ValidarDatos"},
         {"Proveedor", "Listar,Buscar,Obtener,Insertar,Actualizar,DocumentoCoincidente,TieneCompras,Eliminar,ValidarDatos"},
         {"Producto", "Listar,ListarPorCategoria,ListarTodos,Obtener,ObtenerIdPorTipoColor,ExisteProducto,Insertar,Actualizar,Eliminar,CambiarEstado,Inactivar,TieneVariantes,TarifaSugerida"},
-        {"Pedido", "Obtener,Listar,ListarDetallado,CambiarEstado,ActualizarEstadoPago,ListarItems,ListarDetalles,ListarItemsDetallado,ListarDetallesDeItem,ResolverDetalle,MarcarItemRoto,CancelarItem,Cancelar,Terminar,TerminarItem,RecalcularEstados,TarifaSugerida,Registrar"},
+        {"Pedido", "Obtener,Listar,ListarDetallado,CambiarEstado,ActualizarEstadoPago,ListarItems,ListarDetalles,ListarItemsDetallado,ListarDetallesDeItem,ResolverDetalle,MarcarItemRoto,CancelarItem,Cancelar,Terminar,TerminarItem,RecalcularEstados,TarifaSugerida,ListarReglasImportes,Registrar"},
+        {"WSLibrerias", "CambiarReglaImporte"},
         {"Pago", "ListarPorPedido,ListarPorPago,ListarDetallesPorPedido,RegistrarDetalle,TotalPagado,TotalDevuelto,TotalVuelto,UltimoMonto,ActualizarDetalle,EliminarDetalle,Insertar,InsertarDetallePago,RegistrarPagoConVuelto,ActualizarPagoConVuelto,EliminarPagoConVuelto,RegistrarDevolucion"},
         {"Compra", "Listar,ListarPorFecha,ObtenerCompra,ObtenerDetalleParaEditar,GuardarCompra,EliminarCompra,CalcularImportes"},
         {"Inventario", "ListarResumen,ContarBajoMinimo,ListarVariantes,ListarTodasLasVariantes,ActualizarStockMinimo,ListarMovimientos,EsVidrio"},
@@ -454,6 +455,17 @@ Public Class WSLibrerias
             Throw New SoapException(ex.Message, SoapException.ServerFaultCode)
         End Try
     End Function
+
+    Public Sub CambiarReglaImporte(contenido As String, fecha As Long, firma As String)
+        If Not FirmaReglasPedido.Validar(contenido, fecha, firma) Then
+            Throw New UnauthorizedAccessException("La solicitud de cambio no está autorizada.")
+        End If
+        Dim cambio As CambioReglaPedido = New JavaScriptSerializer().Deserialize(Of CambioReglaPedido)(contenido)
+        If cambio Is Nothing Then Throw New ArgumentException("Faltan los datos de la regla.")
+        Dim version As Byte() = If(String.IsNullOrEmpty(cambio.Version), Nothing, Convert.FromBase64String(cambio.Version))
+        objPedido.CambiarReglaImporte(cambio.Id, version, cambio.Concepto, cambio.Tipo,
+                                    cambio.Maximo, cambio.Importe, cambio.Eliminar)
+    End Sub
 
     Private Function ConvertirArgumento(valor As Object, tipoDestino As Type) As Object
         Dim subTipo As Type = Nullable.GetUnderlyingType(tipoDestino)

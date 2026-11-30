@@ -399,3 +399,7 @@ capaWSLibrerias/obj/
 # La Site Key si esta en Web.config porque es publica.
 # ------------------------------------------------------------
 capaWeb/recaptcha.config
+
+# Clave HMAC compartida entre capaWeb y capaWSLibrerias para firmar los
+# cambios de las reglas de importes de pedidos. No se versiona.
+capaWSLibrerias/clave.config

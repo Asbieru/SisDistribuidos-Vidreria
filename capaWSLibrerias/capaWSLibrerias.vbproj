@@ -49,7 +49,8 @@
     <Reference Include="capaDatos">
       <HintPath>..\capaDatos\bin\Debug\capaDatos.dll</HintPath>
     </Reference>
-    <Reference Include="capaNegocio">
+    <Reference Include="capaNegocio, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
       <HintPath>..\capaNegocio\bin\Debug\capaNegocio.dll</HintPath>
     </Reference>
     <Reference Include="System" />
@@ -99,6 +100,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Web.config" />
+    <Content Include="clave.config" />
     <Content Include="WSLibrerias.asmx" />
   </ItemGroup>
   <ItemGroup>
@@ -120,6 +122,9 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Settings.settings</DependentUpon>
       <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+    <Compile Include="..\capaWeb\App_Code\FirmaReglasPedido.vb">
+      <Link>FirmaReglasPedido.vb</Link>
     </Compile>
     <Compile Include="WSLibrerias.asmx.vb">
       <DependentUpon>WSLibrerias.asmx</DependentUpon>

@@ -4,7 +4,7 @@
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" Runat="Server">
-    <h1 class="titulo-pagina">Bienvenidos al Sistema SISCORP</h1>
+    <h1 class="titulo-pagina">Bienvenidos a Vidriería Percy</h1>
     <p class="texto-intro">
         Esta aplicación está diseñada para gestionar las operaciones comerciales de la vidriería:
         control de acceso, mantenimientos, compras, pedidos, pagos e inventario.

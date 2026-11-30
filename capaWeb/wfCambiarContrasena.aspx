@@ -6,7 +6,7 @@
 <head runat="server">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Cambiar contraseña - SISCORP</title>
+    <title>Cambiar contraseña - Vidriería Percy</title>
     <link rel="icon" href="recursos/favicon.ico" type="image/x-icon" />
     <link href="recursos/estilos/sistema.css" rel="stylesheet" type="text/css" />
     <style type="text/css">
@@ -26,7 +26,7 @@
             <table class="tabla-acceso" cellpadding="0" cellspacing="0">
                 <tr>
                     <td class="acceso-logo">
-                        <img src="recursos/logo.png" alt="Logo SISCORP" />
+                        <img src="recursos/logo.png" alt="Vidriería Percy" />
                     </td>
                 </tr>
                 <tr>

@@ -323,6 +323,7 @@
                     <span class="prefijo-importe">S/.</span>
                     <asp:TextBox ID="txtExtra" runat="server" CssClass="campo campo-corto importe" MaxLength="20"
                         AutoPostBack="True" OnTextChanged="Importe_TextChanged"></asp:TextBox>
+                    <asp:Label ID="lblExtraRecomendado" runat="server" CssClass="texto-ayuda" />
                 </td>
             </tr>
             <tr>
@@ -331,6 +332,7 @@
                     <span class="prefijo-importe">S/.</span>
                     <asp:TextBox ID="txtManoObra" runat="server" CssClass="campo campo-corto importe" MaxLength="20"
                         AutoPostBack="True" OnTextChanged="Importe_TextChanged"></asp:TextBox>
+                    <asp:Label ID="lblManoObraRecomendada" runat="server" CssClass="texto-ayuda" />
                 </td>
             </tr>
             <tr>
