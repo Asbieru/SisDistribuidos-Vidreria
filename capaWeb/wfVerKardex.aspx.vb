@@ -6,28 +6,11 @@ Partial Class wfVerKardex
     Inherits System.Web.UI.Page
 
     Private ReadOnly objInv As New Inventario()
-    Private autorizado As Boolean
     Private Const TODOS As String = "(Todos)"
 
     Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
-        Dim idUsuario As Integer
-        If Session("idUsuario") Is Nothing OrElse Not Integer.TryParse(Session("idUsuario").ToString(), idUsuario) OrElse idUsuario <= 0 Then
-            Response.Redirect("~/wfLogin.aspx")
-            Return
-        End If
-
-        Try
-            Dim permisos = New Permiso().codigosPermisoUsuario(idUsuario)
-            autorizado = permisos IsNot Nothing AndAlso permisos.Contains("INVENTARIO")
-        Catch ex As Exception
-            lblMensaje.Text = "No se pudieron verificar los permisos."
-        End Try
-
-        If Not autorizado Then
-            pnlKardex.Visible = False
-            If lblMensaje.Text = "" Then lblMensaje.Text = "No tiene permiso para consultar el inventario."
-            Return
-        End If
+        ' La sesión y el permiso INVENTARIO los valida plantilla.master (Page_Init)
+        ' antes de cargar la página, así que aquí no se vuelven a consultar.
 
         If Not IsPostBack Then
             Try
@@ -45,13 +28,11 @@ Partial Class wfVerKardex
     End Sub
 
     Protected Sub btnBuscar_Click(sender As Object, e As EventArgs)
-        If Not autorizado Then Return
         grvKardex.PageIndex = 0   ' una búsqueda nueva empieza en la página 1
         CargarKardex()
     End Sub
 
     Protected Sub grvKardex_PageIndexChanging(sender As Object, e As GridViewPageEventArgs)
-        If Not autorizado Then Return
         grvKardex.PageIndex = e.NewPageIndex
         CargarKardex()   ' mantiene las fechas y el producto elegidos
     End Sub
