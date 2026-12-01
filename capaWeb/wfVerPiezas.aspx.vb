@@ -7,27 +7,14 @@ Partial Class wfVerPiezas
 
     Private ReadOnly objInv As New Inventario()
     Private ReadOnly objPieza As New InventarioPieza()
-    Private autorizado As Boolean
     Private idUsuario As Integer
     Private Const TODOS As String = "(Todos)"
 
     Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
+        ' La sesión y el permiso INVENTARIO los valida plantilla.master (Page_Init)
+        ' antes de cargar la página, así que aquí no se vuelven a consultar.
         If Session("idUsuario") Is Nothing OrElse Not Integer.TryParse(Session("idUsuario").ToString(), idUsuario) OrElse idUsuario <= 0 Then
             Response.Redirect("~/wfLogin.aspx")
-            Return
-        End If
-
-        Try
-            Dim permisos = New Permiso().codigosPermisoUsuario(idUsuario)
-            autorizado = permisos IsNot Nothing AndAlso permisos.Contains("INVENTARIO")
-        Catch ex As Exception
-            lblMensaje.Text = "No se pudieron verificar los permisos."
-        End Try
-
-        If Not autorizado Then
-            pnlListado.Visible = False
-            pnlEditar.Visible = False
-            If lblMensaje.Text = "" Then lblMensaje.Text = "No tiene permiso para consultar el inventario."
             Return
         End If
 
@@ -80,7 +67,6 @@ Partial Class wfVerPiezas
     End Sub
 
     Protected Sub btnBuscar_Click(sender As Object, e As EventArgs)
-        If Not autorizado Then Return
         lblMensaje.Text = ""
         pnlEditar.Visible = False
         grvPiezas.PageIndex = 0   ' una búsqueda nueva empieza en la página 1
@@ -88,7 +74,6 @@ Partial Class wfVerPiezas
     End Sub
 
     Protected Sub grvPiezas_PageIndexChanging(sender As Object, e As GridViewPageEventArgs)
-        If Not autorizado Then Return
         grvPiezas.PageIndex = e.NewPageIndex
         pnlEditar.Visible = False
         CargarListado()   ' mantiene los filtros que estaban elegidos
@@ -96,7 +81,7 @@ Partial Class wfVerPiezas
 
     ' "Editar" de una fila: abre el panel de cambio de estado / corte
     Protected Sub grvPiezas_RowCommand(sender As Object, e As GridViewCommandEventArgs)
-        If Not autorizado OrElse e.CommandName <> "Editar" Then Return
+        If e.CommandName <> "Editar" Then Return
         Dim fila As Integer
         If Not Integer.TryParse(Convert.ToString(e.CommandArgument), fila) OrElse fila < 0 OrElse fila >= grvPiezas.DataKeys.Count Then Return
 
@@ -118,7 +103,7 @@ Partial Class wfVerPiezas
     End Sub
 
     Protected Sub btnCambiarEstado_Click(sender As Object, e As EventArgs)
-        If Not autorizado OrElse ViewState("idPieza") Is Nothing Then Return
+        If ViewState("idPieza") Is Nothing Then Return
         Try
             objPieza.MarcarEstado(CInt(ViewState("idPieza")), ddlNuevoEstado.SelectedValue, idUsuario, Nothing, txtObservacion.Text)
             pnlEditar.Visible = False
@@ -130,7 +115,7 @@ Partial Class wfVerPiezas
     End Sub
 
     Protected Sub btnCortar_Click(sender As Object, e As EventArgs)
-        If Not autorizado OrElse ViewState("idPieza") Is Nothing Then Return
+        If ViewState("idPieza") Is Nothing Then Return
         Dim ancho As Decimal? = Medida(txtAncho.Text)
         Dim alto As Decimal? = Medida(txtAlto.Text)
         Dim largo As Decimal? = Medida(txtLargo.Text)
