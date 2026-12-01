@@ -6,26 +6,13 @@ Partial Class wfMovimientoCajas
     Inherits System.Web.UI.Page
 
     Private ReadOnly objCaja As New InventarioCaja()
-    Private autorizado As Boolean
     Private idUsuario As Integer
 
     Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
+        ' La sesión y el permiso INVENTARIO los valida plantilla.master (Page_Init)
+        ' antes de cargar la página, así que aquí no se vuelven a consultar.
         If Session("idUsuario") Is Nothing OrElse Not Integer.TryParse(Session("idUsuario").ToString(), idUsuario) OrElse idUsuario <= 0 Then
             Response.Redirect("~/wfLogin.aspx")
-            Return
-        End If
-
-        Try
-            Dim permisos = New Permiso().codigosPermisoUsuario(idUsuario)
-            autorizado = permisos IsNot Nothing AndAlso permisos.Contains("INVENTARIO")
-        Catch ex As Exception
-            lblMensaje.Text = "No se pudieron verificar los permisos."
-        End Try
-
-        If Not autorizado Then
-            pnlListado.Visible = False
-            pnlMovimiento.Visible = False
-            If lblMensaje.Text = "" Then lblMensaje.Text = "No tiene permiso para consultar el inventario."
             Return
         End If
 
@@ -62,7 +49,6 @@ Partial Class wfMovimientoCajas
     End Sub
 
     Protected Sub btnBuscar_Click(sender As Object, e As EventArgs)
-        If Not autorizado Then Return
         lblMensaje.Text = ""
         pnlMovimiento.Visible = False
         grvCajas.PageIndex = 0   ' una búsqueda nueva empieza en la página 1
@@ -70,7 +56,6 @@ Partial Class wfMovimientoCajas
     End Sub
 
     Protected Sub grvCajas_PageIndexChanging(sender As Object, e As GridViewPageEventArgs)
-        If Not autorizado Then Return
         grvCajas.PageIndex = e.NewPageIndex
         pnlMovimiento.Visible = False
         CargarListado()   ' mantiene la búsqueda que estaba escrita
@@ -78,7 +63,7 @@ Partial Class wfMovimientoCajas
 
     ' "Registrar movimiento" de una fila: abre el panel
     Protected Sub grvCajas_RowCommand(sender As Object, e As GridViewCommandEventArgs)
-        If Not autorizado OrElse e.CommandName <> "Mover" Then Return
+        If e.CommandName <> "Mover" Then Return
         Dim fila As Integer
         If Not Integer.TryParse(Convert.ToString(e.CommandArgument), fila) OrElse fila < 0 OrElse fila >= grvCajas.DataKeys.Count Then Return
 
@@ -96,7 +81,7 @@ Partial Class wfMovimientoCajas
     End Sub
 
     Protected Sub btnRegistrar_Click(sender As Object, e As EventArgs)
-        If Not autorizado OrElse ViewState("idVariante") Is Nothing Then Return
+        If ViewState("idVariante") Is Nothing Then Return
         Dim cantidad As Integer
         Dim esAjuste As Boolean = (ddlTipo.SelectedValue = "AJUSTE")
         ' En un ajuste el stock real puede ser 0; en entradas y salidas debe ser mayor a 0
