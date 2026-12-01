@@ -73,9 +73,25 @@ Partial Class wfListadoCompras
                 resultados.ImportRow(fila)
                 If Not IsDBNull(fila("total")) Then total += CDec(fila("total"))
             Next
+
+            ' Paginacion: si la pagina actual ya no existe (por ejemplo tras una busqueda), se ajusta
+            Dim totalPaginas As Integer = Math.Max(1, CInt(Math.Ceiling(resultados.Rows.Count / grvCompras.PageSize)))
+            If grvCompras.PageIndex >= totalPaginas Then grvCompras.PageIndex = totalPaginas - 1
+
             grvCompras.DataSource = resultados
             grvCompras.DataBind()
-            lblResumen.Text = "Compras: " & resultados.Rows.Count.ToString() & " | Total: S/ " & total.ToString("N3")
+
+            If resultados.Rows.Count = 0 Then
+                lblResumen.CssClass = "mensaje-info"
+                lblResumen.Text = "No se encontraron compras."
+            Else
+                Dim primera As Integer = grvCompras.PageIndex * grvCompras.PageSize + 1
+                Dim ultima As Integer = Math.Min(primera + grvCompras.PageSize - 1, resultados.Rows.Count)
+                lblResumen.CssClass = ""
+                lblResumen.Text = "Mostrando " & primera & " - " & ultima & " de " & resultados.Rows.Count &
+                                  " compra(s). P&aacute;gina " & (grvCompras.PageIndex + 1) & " de " & totalPaginas &
+                                  ". Total: S/ " & total.ToString("N3")
+            End If
         Catch ex As Exception
             grvCompras.DataSource = Nothing
             grvCompras.DataBind()

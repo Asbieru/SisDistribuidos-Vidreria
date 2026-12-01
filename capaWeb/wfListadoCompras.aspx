@@ -29,7 +29,11 @@
         <p><asp:Label ID="lblResumen" runat="server" /></p>
         <div class="tabla-scroll">
             <asp:GridView ID="grvCompras" runat="server" AutoGenerateColumns="False" CssClass="tabla-datos"
-                GridLines="None" EmptyDataText="No se encontraron compras." OnRowCommand="grvCompras_RowCommand">
+                GridLines="None" EmptyDataText="No se encontraron compras." OnRowCommand="grvCompras_RowCommand"
+                AllowPaging="True" PageSize="10" OnPageIndexChanging="grvCompras_PageIndexChanging">
+                <PagerSettings Mode="NumericFirstLast" PageButtonCount="5"
+                    FirstPageText="&laquo; Primera" LastPageText="&Uacute;ltima &raquo;" Position="Bottom" />
+                <PagerStyle CssClass="paginacion" />
                 <Columns>
             <asp:BoundField DataField="id_compra" HeaderText="ID" />
             <asp:BoundField DataField="proveedor" HeaderText="Proveedor" />

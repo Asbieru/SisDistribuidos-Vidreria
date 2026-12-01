@@ -28,14 +28,28 @@ Partial Class wfListadoVentas
         End If
 
         If Not IsPostBack Then
-            txtDesde.Text = New Date(Today.Year, Today.Month, 1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            Dim primerDia As New Date(Today.Year, Today.Month, 1)
+            txtDesde.Text = primerDia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             txtHasta.Text = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-            CargarListado("", Nothing, Nothing)
+            ' Se carga el mismo rango que muestran los filtros (antes cargaba todas las ventas)
+            CargarListado("", primerDia, Today)
         End If
     End Sub
 
     Protected Sub btnBuscar_Click(sender As Object, e As EventArgs)
         If Not autorizado Then Return
+        grvVentas.PageIndex = 0
+        AplicarFiltros()
+    End Sub
+
+    Protected Sub grvVentas_PageIndexChanging(sender As Object, e As GridViewPageEventArgs)
+        If Not autorizado Then Return
+        grvVentas.PageIndex = e.NewPageIndex
+        AplicarFiltros()   ' mantiene los filtros que estaban elegidos
+    End Sub
+
+    ' Valida los filtros y carga el listado (lo usan el boton Buscar y el paginador)
+    Private Sub AplicarFiltros()
         lblMensaje.Text = ""
         Dim desde As Date
         Dim hasta As Date
@@ -57,6 +71,7 @@ Partial Class wfListadoVentas
         ddlEstado.SelectedValue = "TODOS"
         txtDesde.Text = ""
         txtHasta.Text = ""
+        grvVentas.PageIndex = 0
         CargarListado("", Nothing, Nothing)
     End Sub
 
@@ -75,9 +90,24 @@ Partial Class wfListadoVentas
                 If saldo > 0D Then deuda += saldo
                 If saldo < 0D Then excedentes -= saldo
             Next
+
+            ' Paginacion: si la pagina actual ya no existe (por ejemplo tras una busqueda), se ajusta
+            Dim totalPaginas As Integer = Math.Max(1, CInt(Math.Ceiling(datos.Rows.Count / grvVentas.PageSize)))
+            If grvVentas.PageIndex >= totalPaginas Then grvVentas.PageIndex = totalPaginas - 1
+
             grvVentas.DataSource = datos
             grvVentas.DataBind()
-            lblResultados.Text = "Ventas encontradas: " & datos.Rows.Count.ToString()
+
+            If datos.Rows.Count = 0 Then
+                lblResultados.CssClass = "mensaje-info"
+                lblResultados.Text = "No se encontraron ventas."
+            Else
+                Dim primera As Integer = grvVentas.PageIndex * grvVentas.PageSize + 1
+                Dim ultima As Integer = Math.Min(primera + grvVentas.PageSize - 1, datos.Rows.Count)
+                lblResultados.CssClass = ""
+                lblResultados.Text = "Mostrando " & primera & " - " & ultima & " de " & datos.Rows.Count &
+                                     " venta(s). P&aacute;gina " & (grvVentas.PageIndex + 1) & " de " & totalPaginas & "."
+            End If
             lblResumen.Text = "Importe: S/ " & importe.ToString("N2") &
                 " | Cobrado: S/ " & cobrado.ToString("N2") &
                 " | Deuda pendiente: S/ " & deuda.ToString("N2") &

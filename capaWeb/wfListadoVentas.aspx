@@ -31,11 +31,17 @@
             <asp:Button ID="btnBuscar" runat="server" Text="Buscar" CssClass="boton boton-primario" OnClick="btnBuscar_Click" />
             <asp:Button ID="btnVerTodas" runat="server" Text="Ver todas" CssClass="boton boton-secundario" OnClick="btnVerTodas_Click" />
         </div>
-        <p><asp:Label ID="lblResultados" runat="server" /></p>
-        <p><asp:Label ID="lblResumen" runat="server" /></p>
+        <p>
+            <asp:Label ID="lblResultados" runat="server" /></p>
+        <p>
+            <asp:Label ID="lblResumen" runat="server" /></p>
         <div class="tabla-scroll">
             <asp:GridView ID="grvVentas" runat="server" AutoGenerateColumns="False" CssClass="tabla-datos"
-                GridLines="None" EmptyDataText="No se encontraron ventas.">
+                GridLines="None" EmptyDataText="No se encontraron ventas."
+                AllowPaging="True" PageSize="10" OnPageIndexChanging="grvVentas_PageIndexChanging">
+                <PagerSettings Mode="NumericFirstLast" PageButtonCount="5"
+                    FirstPageText="&laquo; Primera" LastPageText="&Uacute;ltima &raquo;" Position="Bottom" />
+                <PagerStyle CssClass="paginacion" />
                 <Columns>
                     <asp:BoundField DataField="id_pedido" HeaderText="Pedido" />
                     <asp:BoundField DataField="cliente" HeaderText="Cliente" />

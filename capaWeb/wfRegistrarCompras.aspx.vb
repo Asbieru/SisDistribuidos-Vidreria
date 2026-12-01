@@ -447,6 +447,7 @@ Partial Class wfRegistrarCompras
         If Not txtPedidoOrigen.Enabled Then txtPedidoOrigen.Text = ""
     End Sub
 
+    Private Const SufijoHistorico As String = " (histórico)"
     Protected Sub btnGuardar_Click(sender As Object, e As EventArgs)
         Dim idProveedor As Integer
         If Not Integer.TryParse(ddlProveedor.SelectedValue, idProveedor) OrElse idProveedor <= 0 Then
@@ -494,25 +495,38 @@ Partial Class wfRegistrarCompras
                 idUsuario = idSesion
             End If
 
+
+            ' Si el proveedor es "histórico" (ya no está en el combo)
+            ' se guarda su nombre real, sin el sufijo
+            Dim nombreProveedor As String = ddlProveedor.SelectedItem.Text
+            Dim historico As String = TryCast(ViewState("proveedorHistorico"), String)
+
+            If historico IsNot Nothing AndAlso nombreProveedor = historico & SufijoHistorico Then
+                nombreProveedor = historico
+            End If
+
             Dim modificando As Boolean = IdCompraActual > 0
+
             Dim id As Integer = objCompra.GuardarCompra(
-                ddlProveedor.SelectedItem.Text,
-                fecha,
-                motivo,
-                pedido,
-                Detalle,
-                IdCompraActual,
-                idUsuario,
-                idProveedor)
+            nombreProveedor,
+            fecha,
+            motivo,
+            pedido,
+            Detalle,
+            IdCompraActual,
+            idUsuario,
+            idProveedor)
+
 
             PrepararNuevaCompra()
+            grvCompras.PageIndex = 0
             CargarListado()
 
             Dim mensaje As String = If(modificando,
                 "Compra modificada correctamente. ID: ",
                 "Compra registrada correctamente. ID: ")
             MostrarMensaje(mensaje & id.ToString(), "mensaje-ok")
-        Catch ex As Exception
+        Catch ex As ExceptionS
             MostrarMensaje(ex.Message, "mensaje-error")
         Finally
             btnGuardar.Enabled = True
@@ -642,7 +656,8 @@ Partial Class wfRegistrarCompras
         ' Si el proveedor ya no esta en el combo, se agrega temporalmente.
         Dim nombre As String = If(IsDBNull(fila("proveedor")), "", fila("proveedor").ToString())
         If nombre.Length > 0 Then
-            Dim nuevo As New ListItem(nombre & " (histórico)", If(idProveedor > 0, idProveedor.ToString(), ""))
+            ViewState("proveedorHistorico") = nombre
+            Dim nuevo As New ListItem(nombre & SufijoHistorico, If(idProveedor > 0, idProveedor.ToString(), ""))
             ddlProveedor.Items.Add(nuevo)
             ddlProveedor.SelectedValue = nuevo.Value
         Else
@@ -668,25 +683,42 @@ Partial Class wfRegistrarCompras
     ' ------------------------- Listado y detalle -------------------------
 
     Protected Sub btnRecargar_Click(sender As Object, e As EventArgs)
+        grvCompras.PageIndex = 0
+        CargarListado()
+    End Sub
+
+    Protected Sub grvCompras_PageIndexChanging(sender As Object, e As GridViewPageEventArgs)
+        grvCompras.PageIndex = e.NewPageIndex
         CargarListado()
     End Sub
 
     Private Sub CargarListado()
         Try
-            Dim dt As DataTable = objCompra.Listar()
-            If dt Is Nothing Then dt = New DataTable()
-
             ' Solo las 50 compras mas recientes.
+            Dim recortado As Boolean = False
             If dt.Rows.Count > 50 Then
                 Dim recorte As DataTable = dt.Clone()
                 For i As Integer = 0 To 49
                     recorte.ImportRow(dt.Rows(i))
                 Next
                 dt = recorte
+                recortado = True
             End If
+
+            ' Paginación: si la página actual ya no existe (por ejemplo tras eliminar), se ajusta
+            Dim totalPaginas As Integer = Math.Max(1, CInt(Math.Ceiling(dt.Rows.Count / grvCompras.PageSize)))
+            If grvCompras.PageIndex >= totalPaginas Then grvCompras.PageIndex = totalPaginas - 1
 
             grvCompras.DataSource = dt
             grvCompras.DataBind()
+
+            ' Aviso del tope (antes cortaba a 50 sin decirlo)
+            If recortado Then
+                lblMensajeLista.CssClass = "mensaje-info"
+                lblMensajeLista.Text = "Se muestran las 50 compras más recientes."
+            Else
+                lblMensajeLista.Text = ""
+            End If
         Catch ex As Exception
             lblMensajeLista.CssClass = "mensaje-error"
             lblMensajeLista.Text = ex.Message

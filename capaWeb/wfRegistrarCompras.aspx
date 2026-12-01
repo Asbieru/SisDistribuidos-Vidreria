@@ -141,7 +141,8 @@
 
         <div class="acciones">
             <asp:Button ID="btnGuardar" runat="server" CssClass="boton boton-primario"
-                Text="Guardar compra" OnClick="btnGuardar_Click" CausesValidation="False" />
+                Text="Guardar compra" OnClick="btnGuardar_Click" CausesValidation="False"
+                UseSubmitBehavior="false" OnClientClick="this.disabled=true;" />
             <asp:Button ID="btnLimpiar" runat="server" CssClass="boton boton-secundario"
                 Text="Limpiar compra" OnClick="btnLimpiar_Click" CausesValidation="False" />
         </div>
@@ -159,7 +160,11 @@
         <div class="tabla-scroll">
             <asp:GridView ID="grvCompras" runat="server" AutoGenerateColumns="False"
                 CssClass="tabla-datos" GridLines="None" DataKeyNames="id_compra"
-                OnRowCommand="grvCompras_RowCommand" EmptyDataText="Todavía no hay compras registradas.">
+                OnRowCommand="grvCompras_RowCommand" EmptyDataText="Todavía no hay compras registradas."
+                AllowPaging="True" PageSize="10" OnPageIndexChanging="grvCompras_PageIndexChanging">
+                <PagerSettings Mode="NumericFirstLast" PageButtonCount="5"
+                    FirstPageText="« Primera" LastPageText="Última »" Position="Bottom" />
+                <PagerStyle CssClass="paginacion" />
                 <Columns>
                     <asp:BoundField DataField="id_compra" HeaderText="ID" />
                     <asp:BoundField DataField="proveedor" HeaderText="Proveedor" />
