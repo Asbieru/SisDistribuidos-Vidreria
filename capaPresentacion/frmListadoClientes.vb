@@ -40,6 +40,9 @@ Public Class frmListadoClientes
             dgvClientes.Columns("tipo_documento").FillWeight = 140
             dgvClientes.Columns("tipo_documento").MinimumWidth = 125
             dgvClientes.Columns("direccion").FillWeight = 160
+            For Each columna As String In {"documento", "telefono", "direccion"}
+                dgvClientes.Columns(columna).DefaultCellStyle.NullValue = "-"
+            Next
             lblCantidad.Text = If(dtClientes.Rows.Count = 0, "No se encontraron clientes.",
                                  "Clientes encontrados: " & dtClientes.Rows.Count.ToString())
             For Each fila As DataGridViewRow In dgvClientes.Rows
@@ -70,6 +73,15 @@ Public Class frmListadoClientes
         btnEliminar.Enabled = haySeleccion
         btnSeleccionar.Enabled = haySeleccion
         btnHistorial.Enabled = haySeleccion
+    End Sub
+
+    ' El SP devuelve "SIN DOCUMENTO" en mayúsculas; se muestra igual que el resto de valores.
+    Private Sub dgvClientes_CellFormatting(sender As Object, e As DataGridViewCellFormattingEventArgs) Handles dgvClientes.CellFormatting
+        If e.RowIndex >= 0 AndAlso dgvClientes.Columns(e.ColumnIndex).Name = "tipo_documento" AndAlso
+           "SIN DOCUMENTO".Equals(e.Value) Then
+            e.Value = "Sin documento"
+            e.FormattingApplied = True
+        End If
     End Sub
 
     Private Sub dgvClientes_SelectionChanged(sender As Object, e As EventArgs) Handles dgvClientes.SelectionChanged

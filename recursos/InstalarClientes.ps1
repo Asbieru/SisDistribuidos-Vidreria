@@ -22,8 +22,12 @@ try {
     }
     $rutaSqlClientes = Join-Path $PSScriptRoot 'bd/00_vidrieria_completo.sql'
     $sqlClientes = [IO.File]::ReadAllText($rutaSqlClientes)
-    $procedimientosClientes = [regex]::Matches($sqlClientes,
-        '(?ims)^CREATE OR ALTER PROCEDURE\s+dbo\.(sp_cli_\w+)\b.*?(?=^\s*GO\s*$)')
+    $actualizacionClientes = [regex]::Match($sqlClientes,
+        '(?s)-- INICIO ACTUALIZACION CLIENTES\s*(.*?)-- FIN ACTUALIZACION CLIENTES')
+    if (-not $actualizacionClientes.Success) { throw 'No se encontró la actualización de Clientes.' }
+    # El consolidado usa DROP + CREATE PROCEDURE; se acepta también CREATE OR ALTER.
+    $procedimientosClientes = [regex]::Matches($actualizacionClientes.Groups[1].Value,
+        '(?im)^\s*CREATE\s+(?:OR\s+ALTER\s+)?PROCEDURE\s+dbo\.(sp_cli_\w+)\b')
     $esperadosClientes = @('sp_cli_listar','sp_cli_obtener','sp_cli_guardar',
         'sp_cli_tiene_pedidos','sp_cli_eliminar','sp_cli_documento_coincidente',
         'sp_cli_historial','sp_cli_pagos_pedido')
@@ -32,9 +36,6 @@ try {
         @(Compare-Object $esperadosClientes $encontradosClientes).Count -ne 0) {
         throw 'El script consolidado no contiene los ocho procedimientos esperados de Clientes.'
     }
-    $actualizacionClientes = [regex]::Match($sqlClientes,
-        '(?s)-- INICIO ACTUALIZACION CLIENTES\s*(.*?)-- FIN ACTUALIZACION CLIENTES')
-    if (-not $actualizacionClientes.Success) { throw 'No se encontró la actualización de Clientes.' }
     $lotesClientes = [regex]::Split($actualizacionClientes.Groups[1].Value, '(?im)^\s*GO\s*$')
     $comandoClientes.CommandTimeout = 60
     $transaccionClientes = $cnClientes.BeginTransaction()
@@ -48,8 +49,10 @@ try {
         $transaccionClientes.Commit()
     }
     catch {
-        $transaccionClientes.Rollback()
-        throw
+        # Si el rollback también falla (conexión caída) se conserva el error original.
+        $errorOriginal = $_
+        try { $transaccionClientes.Rollback() } catch { Write-Warning ('No se pudo revertir: ' + $_.Exception.Message) }
+        throw $errorOriginal
     }
     finally {
         $transaccionClientes.Dispose()
