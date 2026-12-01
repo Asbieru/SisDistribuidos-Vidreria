@@ -1,4 +1,5 @@
 ﻿Imports System.Data
+Imports System.Text.RegularExpressions
 
 Partial Class wfRegistrarClientes
     Inherits System.Web.UI.Page
@@ -27,6 +28,7 @@ Partial Class wfRegistrarClientes
     End Property
 
     Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
+        ' El acceso (sesión y permiso CLIENTES) lo valida plantilla.master.
         If Not IsPostBack Then
             CargarListado("")
 
@@ -36,9 +38,10 @@ Partial Class wfRegistrarClientes
             Else
                 PrepararNuevo()
             End If
+        Else
+            ' Un combo deshabilitado no se envía: se reaplican RUC y largos antes del evento.
+            ActualizarIdentificacion()
         End If
-
-        ActualizarIdentificacion()
     End Sub
 
     ' ------------------------- Formulario -------------------------
@@ -46,6 +49,7 @@ Partial Class wfRegistrarClientes
     Private Sub PrepararNuevo()
         IdClienteActual = 0
         VersionOriginal = Nothing
+        NuevoToken()
 
         lblModo.Text = "NUEVO CLIENTE"
         txtId.Text = "(automático)"
@@ -78,12 +82,14 @@ Partial Class wfRegistrarClientes
             Dim fila As DataRow = dt.Rows(0)
             IdClienteActual = id
             VersionOriginal = DirectCast(fila("version_cliente"), Byte())
+            NuevoToken()
 
             lblModo.Text = "MODIFICAR CLIENTE"
             txtId.Text = id.ToString()
             txtNombre.Text = Texto(fila("nombre"))
             txtDocumento.Text = Texto(fila("documento"))
-            txtTelefono.Text = Texto(fila("telefono"))
+            ' Registros antiguos pueden traer espacios o guiones: se dejan solo los dígitos.
+            txtTelefono.Text = Regex.Replace(Texto(fila("telefono")), "[^0-9]", "")
             txtDireccion.Text = Texto(fila("direccion"))
 
             SeleccionarTipoPersona(Texto(fila("tipo_persona")))
@@ -119,7 +125,7 @@ Partial Class wfRegistrarClientes
         ActualizarIdentificacion()
     End Sub
 
-    ' Ajusta la etiqueta del nombre, el documento y el texto de ayuda segun el tipo.
+    ' Ajusta etiquetas, largo del documento y texto de ayuda segun el tipo elegido.
     Private Sub ActualizarIdentificacion()
         Dim esJuridica As Boolean = ddlTipoPersona.SelectedValue = "JURIDICA"
 
@@ -130,14 +136,24 @@ Partial Class wfRegistrarClientes
         End If
         ddlTipoDocumento.Enabled = Not esJuridica
 
-        lblAyuda.Text = "* Obligatorio. Teléfono y dirección opcionales."
-        Select Case ddlTipoDocumento.SelectedValue
+        Dim tipoDocumento As String = ddlTipoDocumento.SelectedValue
+        Dim sinDocumento As Boolean = tipoDocumento = "SIN DOCUMENTO"
+        txtDocumento.Enabled = Not sinDocumento
+        If sinDocumento Then txtDocumento.Text = ""
+        txtDocumento.MaxLength = If(tipoDocumento = "RUC", 11, 8)
+        lblDocumentoCampo.Text = If(sinDocumento, "Número de documento :", "Número de documento * :")
+
+        lblAyuda.Text = "* Obligatorio. Teléfono: 9 dígitos, opcional. " &
+            If(esJuridica, "Razón social: letras, números y puntuación básica.",
+                           "Nombres: solo letras y espacios.")
+        Select Case tipoDocumento
             Case "DNI"
-                lblAyuda.Text &= " DNI: 8 dígitos. Se conservan los ceros iniciales."
+                lblAyuda.Text &= " DNI: 8 dígitos (se conservan los ceros iniciales)."
             Case "RUC"
-                lblAyuda.Text &= " RUC: 11 dígitos. La validación comprueba el formato."
+                lblAyuda.Text &= If(esJuridica, " RUC: 11 dígitos, empieza con 20.",
+                                                " RUC: 11 dígitos, empieza con 10 o 15.")
             Case "SIN DOCUMENTO"
-                lblAyuda.Text &= " Sin documento: deje el número vacío."
+                lblAyuda.Text &= " Sin documento: el número queda vacío."
         End Select
     End Sub
 
@@ -153,7 +169,15 @@ Partial Class wfRegistrarClientes
     End Sub
 
     Protected Sub btnGuardar_Click(sender As Object, e As EventArgs)
-        btnGuardar.Enabled = False
+        ' ME-01: un mismo formulario solo se guarda una vez aunque llegue dos veces.
+        Dim token As String = Convert.ToString(ViewState("tokenGuardado"))
+        If token <> "" AndAlso token = Convert.ToString(Session("tokenClienteGuardado")) Then
+            CargarListado(txtBuscar.Text)
+            MostrarMensaje("Este guardado ya se procesó. Revise el listado antes de volver a intentarlo.", "mensaje-info")
+            Return
+        End If
+        Session("tokenClienteGuardado") = token
+
         Try
             Dim tipoPersona As String = ddlTipoPersona.SelectedValue
             Dim tipoDocumento As String = ddlTipoDocumento.SelectedValue
@@ -171,8 +195,9 @@ Partial Class wfRegistrarClientes
             Dim coincidentes As DataTable = objCliente.DocumentoCoincidente(
                 txtDocumento.Text, IdClienteActual, tipoDocumento)
             If coincidentes IsNot Nothing AndAlso coincidentes.Rows.Count > 0 Then
-                Throw New ArgumentException("El documento ya está registrado a nombre de " &
-                    coincidentes.Rows(0)("nombre").ToString() & ". Busque el cliente existente.", "documento")
+                Throw New ArgumentException("El " & tipoDocumento & " " & txtDocumento.Text.Trim() &
+                    " ya está registrado a nombre de " & coincidentes.Rows(0)("nombre").ToString() &
+                    ". Búsquelo en el listado para editarlo.", "documento")
             End If
 
             Dim idGuardado As Integer
@@ -187,16 +212,20 @@ Partial Class wfRegistrarClientes
                 idGuardado = IdClienteActual
             End If
 
+            Dim esNuevo As Boolean = IdClienteActual = 0
             CargarCliente(idGuardado)
             CargarListado(txtBuscar.Text)
-            MostrarMensaje("Cliente guardado correctamente.", "mensaje-ok")
-        Catch ex As ArgumentException
-            MostrarMensaje(ex.Message, "mensaje-error")
+            MostrarMensaje(If(esNuevo, "Cliente registrado correctamente: ", "Cliente actualizado correctamente: ") &
+                           txtNombre.Text & ".", "mensaje-ok")
         Catch ex As Exception
+            ' El token se libera para poder corregir los datos y volver a guardar.
+            Session.Remove("tokenClienteGuardado")
             MostrarMensaje(ex.Message, "mensaje-error")
-        Finally
-            btnGuardar.Enabled = True
         End Try
+    End Sub
+
+    Private Sub NuevoToken()
+        ViewState("tokenGuardado") = Guid.NewGuid().ToString("N")
     End Sub
 
     ' ------------------------- Listado -------------------------
@@ -218,18 +247,15 @@ Partial Class wfRegistrarClientes
             grvClientes.DataBind()
 
             If total = 0 Then
-                lblMensajeLista.CssClass = "mensaje-info"
-                lblMensajeLista.Text = "No se encontraron clientes."
+                MostrarResumen("No se encontraron clientes.", "mensaje-info")
             Else
                 Dim desde As Integer = grvClientes.PageIndex * grvClientes.PageSize + 1
                 Dim hasta As Integer = Math.Min(desde + grvClientes.PageSize - 1, total)
-                lblMensajeLista.CssClass = ""
-                lblMensajeLista.Text = "Mostrando " & desde & " - " & hasta & " de " & total &
-                                       " cliente(s). Página " & (grvClientes.PageIndex + 1) & " de " & totalPaginas & "."
+                MostrarResumen("Mostrando " & desde & " - " & hasta & " de " & total &
+                               " cliente(s). Página " & (grvClientes.PageIndex + 1) & " de " & totalPaginas & ".", "")
             End If
         Catch ex As Exception
-            lblMensajeLista.CssClass = "mensaje-error"
-            lblMensajeLista.Text = ex.Message
+            MostrarResumen(ex.Message, "mensaje-error")
         End Try
     End Sub
 
@@ -251,7 +277,7 @@ Partial Class wfRegistrarClientes
 
     Protected Sub grvClientes_RowCommand(sender As Object, e As GridViewCommandEventArgs)
         Dim id As Integer
-        If Not Integer.TryParse(e.CommandArgument.ToString(), id) OrElse id <= 0 Then Return
+        If Not Integer.TryParse(Convert.ToString(e.CommandArgument), id) OrElse id <= 0 Then Return
 
         If e.CommandName = "EditarCliente" Then
             CargarCliente(id)
@@ -262,6 +288,11 @@ Partial Class wfRegistrarClientes
 
     Private Sub EliminarCliente(id As Integer)
         Try
+            ' Igual que en escritorio: un cliente con pedidos conserva su historial.
+            If objCliente.TienePedidos(id) Then
+                MostrarMensaje("El cliente tiene pedidos y no se puede eliminar. Su historial debe conservarse.", "mensaje-info")
+                Return
+            End If
             objCliente.Eliminar(id)
 
             If IdClienteActual = id Then
@@ -277,10 +308,23 @@ Partial Class wfRegistrarClientes
 
     ' ------------------------- Utilidades -------------------------
 
+    ' AL-14: todo texto que llega de la BD o del usuario se codifica antes de pintarlo.
+    ' Solo la primera línea: oculta "Nombre del parámetro" y el detalle SQL técnico.
     Private Sub MostrarMensaje(texto As String, clase As String)
+        Dim lineas As String() = If(texto, "").Split(New Char() {ControlChars.Cr, ControlChars.Lf}, StringSplitOptions.RemoveEmptyEntries)
         lblMensaje.CssClass = clase
-        lblMensaje.Text = texto
+        lblMensaje.Text = Server.HtmlEncode(If(lineas.Length = 0, "", lineas(0)))
     End Sub
+
+    Private Sub MostrarResumen(texto As String, clase As String)
+        lblMensajeLista.CssClass = clase
+        lblMensajeLista.Text = Server.HtmlEncode(texto)
+    End Sub
+
+    Protected Function TextoTipoDocumento(valor As Object) As String
+        Dim tipo As String = Texto(valor)
+        Return If(tipo = "SIN DOCUMENTO", "Sin documento", tipo)
+    End Function
 
     Private Function Texto(valor As Object) As String
         If valor Is Nothing OrElse IsDBNull(valor) Then Return ""

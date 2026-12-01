@@ -5,29 +5,11 @@ Partial Class wfListadoInventario
     Inherits System.Web.UI.Page
 
     Private ReadOnly objInv As New Inventario()
-    Private autorizado As Boolean
     Private Const TODAS As String = "(Todas)"
 
     Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
-        Dim idUsuario As Integer
-        If Session("idUsuario") Is Nothing OrElse Not Integer.TryParse(Session("idUsuario").ToString(), idUsuario) OrElse idUsuario <= 0 Then
-            Response.Redirect("~/wfLogin.aspx")
-            Return
-        End If
-
-        Try
-            Dim permisos = New Permiso().codigosPermisoUsuario(idUsuario)
-            autorizado = permisos IsNot Nothing AndAlso permisos.Contains("INVENTARIO")
-        Catch ex As Exception
-            lblMensaje.Text = "No se pudieron verificar los permisos."
-        End Try
-
-        If Not autorizado Then
-            pnlListado.Visible = False
-            pnlMinimo.Visible = False
-            If lblMensaje.Text = "" Then lblMensaje.Text = "No tiene permiso para consultar el inventario."
-            Return
-        End If
+        ' La sesión y el permiso INVENTARIO los valida plantilla.master (Page_Init)
+        ' antes de cargar la página, así que aquí no se vuelven a consultar.
 
         If Not IsPostBack Then
             ddlCategoria.Items.Add(TODAS)
@@ -74,14 +56,12 @@ Partial Class wfListadoInventario
     End Sub
 
     Protected Sub btnBuscar_Click(sender As Object, e As EventArgs)
-        If Not autorizado Then Return
         pnlMinimo.Visible = False
         grvInventario.PageIndex = 0   ' una búsqueda nueva empieza en la página 1
         CargarListado()
     End Sub
 
     Protected Sub btnVerTodos_Click(sender As Object, e As EventArgs)
-        If Not autorizado Then Return
         txtBuscar.Text = ""
         ddlCategoria.SelectedIndex = 0
         chkBajoMinimo.Checked = False
@@ -91,7 +71,6 @@ Partial Class wfListadoInventario
     End Sub
 
     Protected Sub grvInventario_PageIndexChanging(sender As Object, e As GridViewPageEventArgs)
-        If Not autorizado Then Return
         grvInventario.PageIndex = e.NewPageIndex
         pnlMinimo.Visible = False
         CargarListado()   ' mantiene los filtros que estaban elegidos
@@ -99,7 +78,7 @@ Partial Class wfListadoInventario
 
     ' "Stock mínimo" de una fila: abre el panel para cambiarlo
     Protected Sub grvInventario_RowCommand(sender As Object, e As GridViewCommandEventArgs)
-        If Not autorizado OrElse e.CommandName <> "EditarMinimo" Then Return
+        If e.CommandName <> "EditarMinimo" Then Return
         Dim fila As Integer
         If Not Integer.TryParse(Convert.ToString(e.CommandArgument), fila) OrElse fila < 0 OrElse fila >= grvInventario.DataKeys.Count Then Return
 
@@ -112,7 +91,7 @@ Partial Class wfListadoInventario
     End Sub
 
     Protected Sub btnGuardarMinimo_Click(sender As Object, e As EventArgs)
-        If Not autorizado OrElse ViewState("idVariante") Is Nothing Then Return
+        If ViewState("idVariante") Is Nothing Then Return
         Dim minimo As Integer
         If Not Integer.TryParse(txtMinimo.Text.Trim(), minimo) OrElse minimo < 0 Then
             lblMensaje.Text = "Ingrese un stock mínimo válido (entero, 0 o más)."

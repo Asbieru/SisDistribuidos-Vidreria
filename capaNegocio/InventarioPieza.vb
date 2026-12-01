@@ -36,18 +36,6 @@ Public Class InventarioPieza
 
     ' ---------------- Entradas ----------------
 
-    ' Pieza que llega por una compra (la usa el módulo de compras)
-    Public Function InsertarDesdeCompra(idVariante As Integer, idCompraDetalle As Integer, anchoCm As Decimal?, altoCm As Decimal?, largoCm As Decimal?,
-                                        Optional idUsuario As Integer? = Nothing) As Integer
-        Return Ingresar(idVariante, anchoCm, altoCm, largoCm, "COMPRA", idCompraDetalle, Nothing, idUsuario, Nothing)
-    End Function
-
-    ' Sobrante de un corte registrado a mano. Normalmente se usa Cortar(), que calcula los retazos solo.
-    Public Function InsertarRetazo(idVariante As Integer, idPiezaOrigen As Integer, anchoCm As Decimal?, altoCm As Decimal?, largoCm As Decimal?,
-                                   Optional idUsuario As Integer? = Nothing) As Integer
-        Return Ingresar(idVariante, anchoCm, altoCm, largoCm, "RETAZO", Nothing, idPiezaOrigen, idUsuario, Nothing)
-    End Function
-
     ' Pieza que ya estaba en el almacén antes de usar el sistema (carga inicial / conteo físico)
     Public Function InsertarInicial(idVariante As Integer, anchoCm As Decimal?, altoCm As Decimal?, largoCm As Decimal?,
                                     Optional idUsuario As Integer? = Nothing, Optional observacion As String = Nothing) As Integer
@@ -106,18 +94,6 @@ Public Class InventarioPieza
         Return objMan.listarProcedimiento("sp_inv_cortar_pieza", New Dictionary(Of String, Object) From {
             {"id_pieza", idPieza}, {"ancho_corte", anchoCorte}, {"alto_corte", altoCorte}, {"largo_corte", largoCorte},
             {"minimo_util_cm", minimoUtilCm}, {"id_usuario", idUsuario}, {"id_pedido", idPedido}})
-    End Function
-
-    ' Versión anterior (se mantiene por compatibilidad): el sobrante se indica a mano.
-    ' Devuelve el id del retazo generado, o Nothing si no quedó sobrante.
-    Public Function CortarYGenerarRetazo(idPieza As Integer, idVariante As Integer,
-                                          anchoSobrante As Decimal?, altoSobrante As Decimal?, largoSobrante As Decimal?,
-                                          Optional idUsuario As Integer? = Nothing) As Integer?
-        MarcarEstado(idPieza, "CONSUMIDA", idUsuario)
-        If anchoSobrante.HasValue OrElse altoSobrante.HasValue OrElse largoSobrante.HasValue Then
-            Return InsertarRetazo(idVariante, idPieza, anchoSobrante, altoSobrante, largoSobrante, idUsuario)
-        End If
-        Return Nothing
     End Function
 
     Private Function Vacio(texto As String) As String

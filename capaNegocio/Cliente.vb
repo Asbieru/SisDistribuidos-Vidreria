@@ -133,18 +133,40 @@ Public Class Cliente
         Return CInt(dt.Rows(0)("id_cliente"))
     End Function
 
+    ' Caracteres admitidos por campo. Las pantallas bloquean el resto al escribir o pegar;
+    ' aquí se vuelve a comprobar porque el Web Service y el escritorio llaman directo.
+    Private Const Letras As String = "A-Za-zÁÉÍÓÚÜÑáéíóúüñ"
+    Private Shared ReadOnly PatronNombrePersona As New Regex("\A[" & Letras & "]+(?: [" & Letras & "]+)*\z")
+    Private Shared ReadOnly PatronTextoComercial As New Regex("\A[" & Letras & "0-9 .,;:&'""()/#°º\-]+\z")
+    Private Const PuntuacionPermitida As String = ". , ; : & ' "" ( ) / # ° -"
+
     Public Sub ValidarDatos(nombre As String, documento As String, telefono As String,
                             direccion As String, tipoPersona As String, tipoDocumento As String)
         nombre = Normalizar(nombre)
         documento = Normalizar(documento)
         telefono = Normalizar(telefono)
+        direccion = Normalizar(direccion)
         tipoPersona = If(Normalizar(tipoPersona), "").ToUpperInvariant()
         tipoDocumento = If(Normalizar(tipoDocumento), "").ToUpperInvariant()
-        If nombre Is Nothing Then Throw New ArgumentException("Ingrese el nombre o razón social del cliente.", "nombre")
+        If nombre Is Nothing Then
+            Throw New ArgumentException(If(tipoPersona = "JURIDICA", "Ingrese la razón social del cliente.",
+                                           "Ingrese los nombres y apellidos del cliente."), "nombre")
+        End If
         If nombre.Length > 150 Then Throw New ArgumentException("El nombre admite hasta 150 caracteres.", "nombre")
+        If tipoPersona = "NATURAL" Then
+            If Not PatronNombrePersona.IsMatch(nombre) Then
+                Throw New ArgumentException("Los nombres y apellidos solo admiten letras (con tildes o ñ) y espacios.", "nombre")
+            End If
+        ElseIf Not PatronTextoComercial.IsMatch(nombre) OrElse Not Regex.IsMatch(nombre, "[" & Letras & "]") Then
+            Throw New ArgumentException("La razón social debe tener letras y solo admite números y " & PuntuacionPermitida & ".", "nombre")
+        End If
         If documento IsNot Nothing AndAlso documento.Length > 20 Then Throw New ArgumentException("El documento admite hasta 20 caracteres.", "documento")
-        If telefono IsNot Nothing AndAlso telefono.Length > 20 Then Throw New ArgumentException("El teléfono admite hasta 20 caracteres.", "telefono")
-        If direccion IsNot Nothing AndAlso direccion.Trim().Length > 255 Then Throw New ArgumentException("La dirección admite hasta 255 caracteres.", "direccion")
+        If direccion IsNot Nothing Then
+            If direccion.Length > 255 Then Throw New ArgumentException("La dirección admite hasta 255 caracteres.", "direccion")
+            If Not PatronTextoComercial.IsMatch(direccion) Then
+                Throw New ArgumentException("La dirección solo admite letras, números y " & PuntuacionPermitida & ".", "direccion")
+            End If
+        End If
 
         ' Sin tipos: compatibilidad con registros y llamadas anteriores.
         If tipoPersona <> "" OrElse tipoDocumento <> "" Then
@@ -166,30 +188,25 @@ Public Class Cliente
                     If documento Is Nothing OrElse Not Regex.IsMatch(documento, "\A[0-9]{11}\z") Then
                         Throw New ArgumentException("El RUC debe contener exactamente 11 dígitos.", "documento")
                     End If
-                    If (tipoPersona = "JURIDICA" AndAlso Not documento.StartsWith("20")) OrElse
-                       (tipoPersona = "NATURAL" AndAlso Not documento.StartsWith("10") AndAlso Not documento.StartsWith("15")) Then
+                    Dim prefijo As String = documento.Substring(0, 2)
+                    If (tipoPersona = "JURIDICA" AndAlso prefijo <> "20") OrElse
+                       (tipoPersona = "NATURAL" AndAlso prefijo <> "10" AndAlso prefijo <> "15") Then
                         Throw New ArgumentException("El RUC debe empezar por 20 para persona jurídica, o por 10 o 15 para natural.", "documento")
                     End If
                 Case "SIN DOCUMENTO"
                     If documento IsNot Nothing Then Throw New ArgumentException("Deje el número vacío si selecciona Sin documento.", "documento")
             End Select
         End If
-        If telefono IsNot Nothing AndAlso
-           (Not Regex.IsMatch(telefono, "\A\+?[0-9() \-]+\z") OrElse
-            Regex.Matches(telefono, "[0-9]").Count < 7 OrElse Regex.Matches(telefono, "[0-9]").Count > 15) Then
-            Throw New ArgumentException("El teléfono debe contener entre 7 y 15 dígitos. El + solo se permite al inicio.", "telefono")
-        End If
-        If telefono IsNot Nothing AndAlso
-           (Regex.Matches(telefono, "\(").Count <> Regex.Matches(telefono, "\)").Count OrElse
-            Regex.Matches(telefono, "\(").Count > 1 OrElse
-            (telefono.Contains("(") AndAlso telefono.IndexOf("(") > telefono.IndexOf(")"))) Then
-            Throw New ArgumentException("Revise los paréntesis del teléfono; se permite un par alrededor del código de área.", "telefono")
+        ' Celular (9xxxxxxxx) o fijo con código de área (01xxxxxxx): siempre 9 dígitos.
+        If telefono IsNot Nothing AndAlso Not Regex.IsMatch(telefono, "\A[0-9]{9}\z") Then
+            Throw New ArgumentException("El teléfono debe tener exactamente 9 dígitos, sin letras, espacios ni símbolos.", "telefono")
         End If
     End Sub
 
+    ' Quita espacios de los extremos y deja un solo espacio entre palabras.
     Private Shared Function Normalizar(texto As String) As String
         If String.IsNullOrWhiteSpace(texto) Then Return Nothing
-        Return texto.Trim()
+        Return Regex.Replace(texto.Trim(), "\s+", " ")
     End Function
 
     Private Shared Sub ValidarLongitud(texto As String, limite As Integer, campo As String)

@@ -129,7 +129,7 @@ Partial Class frmRegistrarClientes
         Me.lblDocumento.Text = "Número de documento"
         Me.lblDocumento.TabIndex = 5
         Me.txtDocumento.Location = New System.Drawing.Point(200, 252)
-        Me.txtDocumento.MaxLength = 20
+        Me.txtDocumento.MaxLength = 8
         Me.txtDocumento.Anchor = System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left
         Me.txtDocumento.Margin = New System.Windows.Forms.Padding(0, 4, 8, 8)
         Me.txtDocumento.MinimumSize = New System.Drawing.Size(225, 0)
@@ -142,10 +142,10 @@ Partial Class frmRegistrarClientes
         Me.lblTelefono.Dock = System.Windows.Forms.DockStyle.Fill
         Me.lblTelefono.Margin = New System.Windows.Forms.Padding(0, 7, 8, 0)
         Me.lblTelefono.Name = "lblTelefono"
-        Me.lblTelefono.Text = "Teléfono"
+        Me.lblTelefono.Text = "Teléfono / celular"
         Me.lblTelefono.TabIndex = 7
         Me.txtTelefono.Location = New System.Drawing.Point(200, 295)
-        Me.txtTelefono.MaxLength = 20
+        Me.txtTelefono.MaxLength = 9
         Me.txtTelefono.Anchor = System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left
         Me.txtTelefono.Margin = New System.Windows.Forms.Padding(0, 4, 8, 8)
         Me.txtTelefono.MinimumSize = New System.Drawing.Size(225, 0)

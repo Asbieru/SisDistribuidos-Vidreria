@@ -25,11 +25,6 @@ Public Class InventarioCaja
         Return 0
     End Function
 
-    ' Stock con el que arranca la variante (carga inicial)
-    Public Sub Inicializar(idVariante As Integer, stockInicial As Integer, Optional idUsuario As Integer? = Nothing)
-        Mover(idVariante, "AJUSTE", stockInicial, "INICIAL", idUsuario, Nothing, Nothing, "Stock inicial")
-    End Sub
-
     ' motivo: COMPRA, INICIAL o AJUSTE. Devuelve el stock resultante
     Public Function SumarStock(idVariante As Integer, cantidad As Integer, Optional motivo As String = "COMPRA",
                                Optional idUsuario As Integer? = Nothing, Optional idCompraDetalle As Integer? = Nothing,

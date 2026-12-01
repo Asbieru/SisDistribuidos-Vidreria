@@ -1,4 +1,5 @@
 ﻿Imports capaNegocio
+Imports System.Text.RegularExpressions
 
 Public Class frmRegistrarClientes
     Implements IFormularioTema
@@ -50,7 +51,8 @@ Public Class frmRegistrarClientes
         txtId.Text = idCliente.ToString()
         txtNombre.Text = fila("nombre").ToString()
         txtDocumento.Text = fila("documento").ToString()
-        txtTelefono.Text = fila("telefono").ToString()
+        ' Registros antiguos pueden traer espacios o guiones: se dejan solo los dígitos.
+        txtTelefono.Text = Regex.Replace(fila("telefono").ToString(), "[^0-9]", "")
         txtDireccion.Text = fila("direccion").ToString()
         versionOriginal = DirectCast(fila("version_cliente"), Byte())
         cargando = True
@@ -79,16 +81,56 @@ Public Class frmRegistrarClientes
         lblNombre.Text = If(tipoPersona() = "JURIDICA", "Razón social *", "Nombres y apellidos *")
         cmbTipoDocumento.Enabled = tipoPersona() <> "JURIDICA"
         If tipoPersona() = "JURIDICA" Then cmbTipoDocumento.SelectedItem = "RUC"
-        lblAyuda.Text = "* Obligatorio. Teléfono y dirección opcionales."
+        Dim sinDocumento As Boolean = tipoDocumento() = "SIN DOCUMENTO"
+        txtDocumento.Enabled = Not sinDocumento
+        If sinDocumento Then txtDocumento.Clear()
+        txtDocumento.MaxLength = If(tipoDocumento() = "RUC", 11, 8)
+        lblAyuda.Text = "* Obligatorio. Teléfono (9 dígitos) y dirección opcionales."
         If tipoPersona() Is Nothing Then
             lblAyuda.Text &= vbCrLf & "Registro anterior: seleccione persona y documento antes de guardar."
         Else
+            lblAyuda.Text &= vbCrLf & If(tipoPersona() = "JURIDICA",
+                "Razón social: letras, números y puntuación básica.", "Nombres: solo letras y espacios.")
             Select Case tipoDocumento()
-                Case "DNI" : lblAyuda.Text &= vbCrLf & "DNI: 8 dígitos. Se conservan los ceros iniciales."
-                Case "RUC" : lblAyuda.Text &= vbCrLf & "RUC: 11 dígitos. La validación comprueba el formato."
-                Case "SIN DOCUMENTO" : lblAyuda.Text &= vbCrLf & "Sin documento: deje el número vacío."
+                Case "DNI" : lblAyuda.Text &= " DNI: 8 dígitos (se conservan los ceros iniciales)."
+                Case "RUC" : lblAyuda.Text &= If(tipoPersona() = "JURIDICA", " RUC: 11 dígitos, empieza con 20.",
+                                                                            " RUC: 11 dígitos, empieza con 10 o 15.")
+                Case "SIN DOCUMENTO" : lblAyuda.Text &= " Sin documento: el número queda vacío."
             End Select
         End If
+    End Sub
+
+    ' ---------------- Caracteres permitidos por campo ----------------
+    ' KeyPress bloquea lo que se escribe y TextChanged limpia lo que se pega.
+    ' Capa de negocio (Cliente.ValidarDatos) vuelve a validar al guardar.
+    Private Const Letras As String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÁÉÍÓÚÜÑáéíóúüñ"
+    Private Const PuntuacionComercial As String = ".,;:&'""()/#°º-"
+
+    Private Function CaracterPermitido(campo As TextBox, c As Char) As Boolean
+        Dim esDigito As Boolean = c >= "0"c AndAlso c <= "9"c
+        If campo Is txtDocumento OrElse campo Is txtTelefono Then Return esDigito
+        If c = " "c OrElse Letras.IndexOf(c) >= 0 Then Return True
+        If campo Is txtNombre AndAlso tipoPersona() <> "JURIDICA" Then Return False
+        Return esDigito OrElse PuntuacionComercial.IndexOf(c) >= 0
+    End Function
+
+    Private Sub campo_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txtNombre.KeyPress,
+        txtDocumento.KeyPress, txtTelefono.KeyPress, txtDireccion.KeyPress
+        If Not Char.IsControl(e.KeyChar) AndAlso Not CaracterPermitido(DirectCast(sender, TextBox), e.KeyChar) Then
+            e.Handled = True
+        End If
+    End Sub
+
+    Private Sub campo_TextChanged(sender As Object, e As EventArgs) Handles txtNombre.TextChanged,
+        txtDocumento.TextChanged, txtTelefono.TextChanged, txtDireccion.TextChanged
+        Dim campo As TextBox = DirectCast(sender, TextBox)
+        If Not campo.Focused Then Return   ' solo lo que escribe o pega el usuario
+        Dim limpio As String = New String(campo.Text.Where(Function(c) CaracterPermitido(campo, c)).ToArray())
+        limpio = Regex.Replace(limpio.TrimStart(), " {2,}", " ")
+        If limpio = campo.Text Then Return
+        Dim posicion As Integer = Math.Max(0, campo.SelectionStart - (campo.Text.Length - limpio.Length))
+        campo.Text = limpio
+        campo.SelectionStart = Math.Min(posicion, limpio.Length)
     End Sub
 
     Private Sub cmbIdentificacion_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbTipoPersona.SelectedIndexChanged, cmbTipoDocumento.SelectedIndexChanged
@@ -123,9 +165,11 @@ Public Class frmRegistrarClientes
                 txtDireccion.Text, tipoPersona(), tipoDocumento())
             Dim coincidentes As DataTable = objCliente.DocumentoCoincidente(txtDocumento.Text, idCliente, tipoDocumento())
             If coincidentes.Rows.Count > 0 Then
-                Throw New ArgumentException("El documento ya está registrado a nombre de " &
-                    coincidentes.Rows(0)("nombre").ToString() & ". Busque el cliente existente.", "documento")
+                Throw New ArgumentException("El " & tipoDocumento() & " " & txtDocumento.Text.Trim() &
+                    " ya está registrado a nombre de " & coincidentes.Rows(0)("nombre").ToString() &
+                    ". Búsquelo en el listado para editarlo.", "documento")
             End If
+            Dim esNuevo As Boolean = idCliente = 0
             If idCliente = 0 Then
                 idClienteGuardado = objCliente.Insertar(txtNombre.Text, txtDocumento.Text,
                                                        txtTelefono.Text, txtDireccion.Text, tipoPersona(), tipoDocumento())
@@ -134,7 +178,7 @@ Public Class frmRegistrarClientes
                                       txtTelefono.Text, txtDireccion.Text, versionOriginal, tipoPersona(), tipoDocumento())
                 idClienteGuardado = idCliente
             End If
-            MessageBox.Show("Cliente guardado correctamente.", "Clientes",
+            MessageBox.Show(If(esNuevo, "Cliente registrado correctamente.", "Cliente actualizado correctamente."), "Clientes",
                 MessageBoxButtons.OK, MessageBoxIcon.Information)
             DialogResult = DialogResult.OK
         Catch ex As ArgumentException
