@@ -19,6 +19,11 @@
             background: #000000 !important;
             color: #ffffff;
         }
+
+        .pagina-acceso [data-bloqueo-login] {
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
     </style>
 </head>
 <body class="tema-oscuro pagina-acceso">
@@ -99,6 +104,7 @@
                 <tr>
                     <td class="acceso-mensaje">
                         <asp:Label ID="lblMensaje" runat="server"></asp:Label>
+                        <asp:Label ID="lblBloqueoLogin" runat="server" CssClass="mensaje-info" role="status" />
                     </td>
                 </tr>
                 <tr>
@@ -108,8 +114,36 @@
         </div>
 
         <script type="text/javascript">
+        (function () {
+            var aviso = document.getElementById('<%= lblBloqueoLogin.ClientID %>');
+            var boton = document.getElementById('<%= btnIngresar.ClientID %>');
+            var desbloquearEn = aviso ? Date.now() + Number(aviso.getAttribute('data-segundos')) * 1000 : 0;
+
+            if (aviso) {
+                var controles = document.querySelectorAll('[data-bloqueo-login]');
+                var ultimoSegundo = null;
+                var reloj = window.setInterval(function () {
+                    var segundos = Math.max(0, Math.ceil((desbloquearEn - Date.now()) / 1000));
+                    if (segundos === ultimoSegundo) return;
+                    ultimoSegundo = segundos;
+
+                    if (segundos > 0) {
+                        aviso.textContent = 'Inicio de sesión bloqueado. Podrá volver a intentar en ' +
+                            (segundos === 1 ? '1 segundo.' : segundos + ' segundos.');
+                        return;
+                    }
+
+                    window.clearInterval(reloj);
+                    for (var i = 0; i < controles.length; i++) {
+                        controles[i].disabled = false;
+                        controles[i].removeAttribute('data-bloqueo-login');
+                    }
+                    aviso.textContent = 'Ya puede volver a intentar iniciar sesión.';
+                }, 250);
+            }
+
             window.ejecutarRecaptcha = function () {
-                if (window.__recaptchaEnviando) return false;
+                if (Date.now() < desbloquearEn || boton.disabled || window.__recaptchaEnviando) return false;
                 window.__recaptchaEnviando = true;
 
                 var oculto = document.getElementById('<%= hfRecaptchaToken.ClientID %>');
@@ -139,6 +173,7 @@
 
                 return false;
             };
+        })();
         </script>
     </form>
 </body>

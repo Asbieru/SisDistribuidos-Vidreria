@@ -105,8 +105,6 @@
             function iniciar() {
                 prepararCombo('<%= ddlCliente.ClientID %>', '<%= txtCliente.ClientID %>', 'dlClientes');
                 prepararCombo('<%= ddlProducto.ClientID %>', '<%= txtProducto.ClientID %>', 'dlProductos');
-                prepararCombo('<%= ddlEspesor.ClientID %>', '<%= txtEspesor.ClientID %>', 'dlEspesores');
-                prepararCombo('<%= ddlColorAluminio.ClientID %>', '<%= txtColorAluminio.ClientID %>', 'dlColores');
 
                 var checkboxes = [
                     '<%= chbAncho2.ClientID %>', '<%= chbAlto2.ClientID %>',
@@ -154,7 +152,7 @@
             <tr>
                 <td class="etiqueta">Tipo de pedido * :</td>
                 <td class="dato">
-                    <asp:DropDownList ID="ddlTipoItem" runat="server" CssClass="campo campo-corto"
+                    <asp:DropDownList ID="ddlTipoItem" runat="server" CssClass="campo campo-largo"
                         AutoPostBack="True" OnSelectedIndexChanged="ddlTipoItem_SelectedIndexChanged"></asp:DropDownList>
                 </td>
             </tr>
@@ -171,20 +169,16 @@
             <tr id="filaEspesor" runat="server">
                 <td class="etiqueta">Espesor del vidrio (cm) * :</td>
                 <td class="dato">
-                    <asp:DropDownList ID="ddlEspesor" runat="server" CssClass="combo-servidor" Style="display: none;"
+                    <asp:DropDownList ID="ddlEspesor" runat="server" CssClass="campo campo-corto"
                         AutoPostBack="True" OnSelectedIndexChanged="ddlEspesor_SelectedIndexChanged"></asp:DropDownList>
-                    <asp:TextBox ID="txtEspesor" runat="server" CssClass="campo campo-corto" MaxLength="20"></asp:TextBox>
-                    <datalist id="dlEspesores"></datalist>
-                    <span class="texto-ayuda">Se carga según el producto elegido y se usa para calcular el precio del vidrio, también en ventanas.</span>
+                    <asp:Label ID="lblAyudaEspesor" runat="server" CssClass="texto-ayuda" />
                 </td>
             </tr>
             <tr id="filaColor" runat="server">
                 <td class="etiqueta">Color de aluminio * :</td>
                 <td class="dato">
-                    <asp:DropDownList ID="ddlColorAluminio" runat="server" CssClass="combo-servidor" Style="display: none;"
+                    <asp:DropDownList ID="ddlColorAluminio" runat="server" CssClass="campo campo-corto"
                         AutoPostBack="True" OnSelectedIndexChanged="ddlColorAluminio_SelectedIndexChanged"></asp:DropDownList>
-                    <asp:TextBox ID="txtColorAluminio" runat="server" CssClass="campo campo-corto" MaxLength="40"></asp:TextBox>
-                    <datalist id="dlColores"></datalist>
                 </td>
             </tr>
             <tr>

@@ -6,6 +6,7 @@
         Para cada tipo de ítem se usa el primer máximo que cubra el precio de los materiales.
     </p>
     <p role="status"><asp:Label ID="lblMensaje" runat="server" /></p>
+    <asp:HiddenField ID="hfSeccionesAbiertas" runat="server" />
 
     <asp:Repeater ID="rptSecciones" runat="server" OnItemDataBound="rptSecciones_ItemDataBound"
         OnItemCommand="rptSecciones_ItemCommand">
@@ -13,16 +14,12 @@
             <asp:PlaceHolder ID="phTitulo" runat="server" Visible='<%# CBool(Eval("Primera")) %>'>
                 <h2 class="panel-titulo"><%# Eval("Titulo") %></h2>
             </asp:PlaceHolder>
-            <section class="panel">
-                <h3 class="panel-subtitulo">
-                    <asp:LinkButton ID="lnkAlternar" runat="server" CssClass="seccion-toggle"
-                        CommandName="AlternarSeccion" CausesValidation="False"
-                        CommandArgument='<%# Eval("Concepto").ToString() & "|" & Eval("Tipo").ToString() & "|" & Eval("Material").ToString() %>' />
-                </h3>
-                <asp:Panel ID="pnlContenido" runat="server">
+            <details class="panel regla-seccion" data-seccion='<%# Eval("Concepto").ToString() & "|" & Eval("Tipo").ToString() %>'>
+                <summary class="panel-subtitulo seccion-toggle"><%# Eval("Material") %></summary>
+                <div>
                     <div class="tabla-scroll">
                         <asp:GridView ID="grvReglas" runat="server" CssClass="tabla-datos" GridLines="None"
-                            AutoGenerateColumns="False" DataKeyNames="id_regla,version_fila,concepto,tipo"
+                            AutoGenerateColumns="False" DataKeyNames="id_regla,version_fila,concepto,tipo,maximo_material,importe"
                             EmptyDataText="Todavía no hay reglas para este tipo." OnRowCommand="grvReglas_RowCommand">
                             <Columns>
                                 <asp:TemplateField HeaderText="Precio máximo de materiales (S/.)">
@@ -42,9 +39,11 @@
                                 <asp:TemplateField HeaderText="Acciones">
                                     <ItemTemplate>
                                         <asp:Button ID="btnGuardar" runat="server" CssClass="boton boton-mini boton-primario"
-                                            Text="Guardar" CommandName="GuardarRegla" CausesValidation="False" />
+                                            Text="Guardar" CommandName="GuardarRegla" CausesValidation="False"
+                                            CommandArgument='<%# CType(Container, GridViewRow).RowIndex %>' />
                                         <asp:Button ID="btnQuitar" runat="server" CssClass="boton boton-mini boton-peligro"
                                             Text="Quitar" CommandName="QuitarRegla" CausesValidation="False"
+                                            CommandArgument='<%# CType(Container, GridViewRow).RowIndex %>'
                                             OnClientClick="return confirm('¿Quitar esta regla?');" />
                                     </ItemTemplate>
                                 </asp:TemplateField>
@@ -63,8 +62,30 @@
                             CommandArgument='<%# Eval("Concepto").ToString() & "|" & Eval("Tipo").ToString() %>'
                             CausesValidation="False" />
                     </div>
-                </asp:Panel>
-            </section>
+                </div>
+            </details>
         </ItemTemplate>
     </asp:Repeater>
+
+    <script type="text/javascript">
+        (function () {
+            var estado = document.getElementById('<%= hfSeccionesAbiertas.ClientID %>');
+            var secciones = document.querySelectorAll('details.regla-seccion');
+            var abiertas = estado.value.split(',');
+
+            function guardarSecciones() {
+                estado.value = Array.from(secciones).filter(function (seccion) {
+                    return seccion.open;
+                }).map(function (seccion) {
+                    return seccion.getAttribute('data-seccion');
+                }).join(',');
+            }
+
+            for (var i = 0; i < secciones.length; i++) {
+                secciones[i].open = abiertas.indexOf(secciones[i].getAttribute('data-seccion')) >= 0;
+                secciones[i].addEventListener('toggle', guardarSecciones);
+            }
+            estado.form.addEventListener('submit', guardarSecciones);
+        })();
+    </script>
 </asp:Content>

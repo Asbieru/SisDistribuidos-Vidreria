@@ -439,25 +439,27 @@ Public Class Compra
         sql.AppendLine(";WITH pendientes AS (")
         sql.AppendLine(
             "    SELECT pd.id_detalle, pd.id_item, pd.id_variante, " &
-            "pd.ancho_cm, pd.alto_cm, pd.largo_cm, " &
+            "medidas.lado_menor, medidas.lado_mayor, ISNULL(pd.largo_cm,0) AS largo_cm, " &
             "    ROW_NUMBER() OVER (PARTITION BY pd.id_variante, " &
-            "ISNULL(pd.ancho_cm,0), ISNULL(pd.alto_cm,0), ISNULL(pd.largo_cm,0) " &
+            "medidas.lado_menor, medidas.lado_mayor, ISNULL(pd.largo_cm,0) " &
             "ORDER BY pd.id_detalle) AS rn " &
             "    FROM dbo.pedido_detalle pd WITH (UPDLOCK,HOLDLOCK) " &
+            MedidasParaEnlace("pd") &
             "    WHERE pd.estado='ACTIVO' AND pd.accion='COMPRA_NUEVA' AND pd.id_pieza IS NULL " &
             "AND EXISTS (SELECT 1 FROM dbo.pedido_item pi " &
             "INNER JOIN dbo.pedidos pe ON pe.id_pedido=pi.id_pedido " &
             "WHERE pi.id_item=pd.id_item AND pi.estado<>'CANCELADO' AND pe.estado<>'CANCELADO')")
         sql.AppendLine("), nuevas AS (")
         sql.AppendLine(
-            "    SELECT ip.id_pieza, ip.id_variante, ip.ancho_cm, ip.alto_cm, " &
-            "ip.largo_cm, ip.id_compra_detalle, " &
+            "    SELECT ip.id_pieza, ip.id_variante, medidas.lado_menor, medidas.lado_mayor, " &
+            "ISNULL(ip.largo_cm,0) AS largo_cm, ip.id_compra_detalle, " &
             "    ROW_NUMBER() OVER (PARTITION BY ip.id_variante, " &
-            "ISNULL(ip.ancho_cm,0), ISNULL(ip.alto_cm,0), ISNULL(ip.largo_cm,0) " &
+            "medidas.lado_menor, medidas.lado_mayor, ISNULL(ip.largo_cm,0) " &
             "ORDER BY ip.id_pieza) AS rn " &
             "    FROM dbo.inventario_piezas ip " &
             "    INNER JOIN dbo.compra_detalle cd " &
             "    ON cd.id_compra_detalle = ip.id_compra_detalle " &
+            MedidasParaEnlace("ip") &
             "    WHERE cd.id_compra=@idCompra AND ip.origen='COMPRA' " &
             "AND ip.estado='DISPONIBLE'")
         sql.AppendLine(")")
@@ -468,9 +470,7 @@ Public Class Compra
             "FROM dbo.pedido_detalle pd " &
             "INNER JOIN pendientes p ON p.id_detalle=pd.id_detalle " &
             "INNER JOIN nuevas n ON n.id_variante=p.id_variante AND n.rn=p.rn " &
-            "AND ISNULL(n.ancho_cm,0)=ISNULL(p.ancho_cm,0) " &
-            "AND ISNULL(n.alto_cm,0)=ISNULL(p.alto_cm,0) " &
-            "AND ISNULL(n.largo_cm,0)=ISNULL(p.largo_cm,0);")
+            "AND n.lado_menor=p.lado_menor AND n.lado_mayor=p.lado_mayor AND n.largo_cm=p.largo_cm;")
         sql.AppendLine(
             "UPDATE ip SET ip.estado='VENDIDA' FROM dbo.inventario_piezas ip " &
             "INNER JOIN @Enlazadas e ON e.id_pieza=ip.id_pieza;")
@@ -515,6 +515,14 @@ Public Class Compra
         Dim resultado As DataTable = EjecutarCompra(sql.ToString(), parametros)
 
         Return CInt(resultado.Rows(0)("id_compra"))
+    End Function
+
+    ' El vidrio puede girarse 90 grados. Las piezas lineales conservan su largo como criterio.
+    Private Shared Function MedidasParaEnlace(aliasTabla As String) As String
+        Dim ancho As String = "ISNULL(" & aliasTabla & ".ancho_cm,0)"
+        Dim alto As String = "ISNULL(" & aliasTabla & ".alto_cm,0)"
+        Return "CROSS APPLY (VALUES (CASE WHEN " & ancho & " <= " & alto & " THEN " & ancho & " ELSE " & alto & " END, " &
+               "CASE WHEN " & ancho & " <= " & alto & " THEN " & alto & " ELSE " & ancho & " END)) AS medidas(lado_menor,lado_mayor) "
     End Function
 
     Public Function ObtenerCompra(idCompra As Integer) As DataTable

@@ -7,7 +7,6 @@ Partial Class wfPedidoUnitario
     Inherits System.Web.UI.Page
 
     Private ReadOnly objPedido As New Pedido()
-    Private ReadOnly objPieza As New InventarioPieza()
     Private ReadOnly objPago As New Pago()
 
     Private Property IdPedido As Integer
@@ -105,6 +104,8 @@ Partial Class wfPedidoUnitario
             End If
 
             IdPedido = id
+            Dim item As Integer
+            If Integer.TryParse(Request.QueryString("idItem"), item) AndAlso item > 0 Then IdItemSeleccionado = item
             ' Igual que frmPedidoUnitario.cargarItems: promueve a EN_PROCESO los
             ' items cuyos materiales ya están todos a mano.
             Try
@@ -115,6 +116,16 @@ Partial Class wfPedidoUnitario
 
             If Not CargarPedido() Then Return
             CargarItems()
+            Dim pagina As Integer
+            If Integer.TryParse(Request.QueryString("paginaMateriales"), pagina) AndAlso
+               pagina > 0 AndAlso pagina < grvDetalles.PageCount Then
+                grvDetalles.PageIndex = pagina
+                grvDetalles.DataSource = Detalles
+                grvDetalles.DataBind()
+            End If
+            Dim aviso As String() = TryCast(Session(ClaveAvisoPedido()), String())
+            Session.Remove(ClaveAvisoPedido())
+            If aviso IsNot Nothing AndAlso lblMensaje.Text = "" Then MostrarMensaje(aviso(0), aviso(1))
         Else
             If IdPedido <= 0 Then Return
 
@@ -127,6 +138,26 @@ Partial Class wfPedidoUnitario
             ActualizarAccionesItem()
         End If
     End Sub
+
+    Protected Sub Page_LoadComplete(sender As Object, e As EventArgs) Handles Me.LoadComplete
+        If IdPedido <= 0 OrElse Response.IsRequestBeingRedirected Then Return
+
+        Dim destino As String = "~/wfPedidoUnitario.aspx?idPedido=" & IdPedido.ToString(CultureInfo.InvariantCulture)
+        If IdItemSeleccionado > 0 Then
+            destino &= "&idItem=" & IdItemSeleccionado.ToString(CultureInfo.InvariantCulture)
+            If grvDetalles.PageIndex > 0 Then destino &= "&paginaMateriales=" & grvDetalles.PageIndex.ToString(CultureInfo.InvariantCulture)
+        End If
+        lnkActualizar.NavigateUrl = destino
+        If Not IsPostBack Then Return
+
+        If lblMensaje.Text <> "" Then Session(ClaveAvisoPedido()) = New String() {lblMensaje.Text, lblMensaje.CssClass}
+        Response.Redirect(destino, False)
+        Context.ApplicationInstance.CompleteRequest()
+    End Sub
+
+    Private Function ClaveAvisoPedido() As String
+        Return "avisoPedidoUnitario_" & IdPedido.ToString(CultureInfo.InvariantCulture)
+    End Function
 
     ' ------------------------- Cabecera -------------------------
 
@@ -332,6 +363,8 @@ Partial Class wfPedidoUnitario
         salida.Columns.Add("largo", GetType(Decimal))
         salida.Columns.Add("cajas", GetType(Integer))
         salida.Columns.Add("id_compra_detalle", GetType(Integer))
+        salida.Columns.Add("pieza_estado", GetType(String))
+        salida.Columns.Add("hay_stock", GetType(Boolean))
         salida.Columns.Add("nombre", GetType(String))
         salida.Columns.Add("pieza", GetType(String))
         salida.Columns.Add("estado", GetType(String))
@@ -341,6 +374,9 @@ Partial Class wfPedidoUnitario
         For Each d As DataRow In dt.Rows
             Dim accion As String = TextoDe(d("accion"))
             Dim comprado As Boolean = Entero(d("id_compra_detalle")) > 0
+            Dim cajas As Integer = Entero(d("cantidad_cajas"))
+            Dim hayStock As Boolean = Entero(ValorColumna(d, "stock_pieza")) > 0 OrElse
+                                      (cajas > 0 AndAlso Entero(ValorColumna(d, "stock_cajas")) >= cajas)
             Dim nueva As DataRow = salida.NewRow()
 
             nueva("id_detalle") = Entero(d("id_detalle"))
@@ -350,11 +386,13 @@ Partial Class wfPedidoUnitario
             nueva("ancho") = DecimalDe(d("ancho_cm"))
             nueva("alto") = DecimalDe(d("alto_cm"))
             nueva("largo") = DecimalDe(d("largo_cm"))
-            nueva("cajas") = Entero(d("cantidad_cajas"))
+            nueva("cajas") = cajas
             nueva("id_compra_detalle") = Entero(d("id_compra_detalle"))
+            nueva("pieza_estado") = TextoDe(ValorColumna(d, "pieza_estado"))
+            nueva("hay_stock") = hayStock
             nueva("nombre") = Server.HtmlEncode(TextoDe(d("material")) & MedidaDetalle(d))
-            nueva("pieza") = Server.HtmlEncode(PiezaTexto(d, accion))
-            nueva("estado") = EstadoVisual(accion, comprado)
+            nueva("pieza") = PiezaTexto(d, accion, hayStock)
+            nueva("estado") = EstadoVisual(d, accion, comprado, hayStock)
             salida.Rows.Add(nueva)
         Next
         Return salida
@@ -376,9 +414,12 @@ Partial Class wfPedidoUnitario
         Dim comprado As Boolean = Convert.ToInt32(fila("id_compra_detalle")) > 0
         Dim sinPieza As Boolean = Convert.ToInt32(fila("id_pieza")) <= 0
         Dim idDetalle As String = fila("id_detalle").ToString()
+        Dim estadoPieza As String = TextoDe(ValorColumna(fila.Row, "pieza_estado"))
+        Dim cortePendiente As Boolean = accion = "CORTA_PIEZA" AndAlso Not sinPieza AndAlso
+                                      (estadoPieza = "DISPONIBLE" OrElse estadoPieza = "RESERVADA")
 
         If boton IsNot Nothing Then
-            If accion = "CORTA_PIEZA" Then
+            If cortePendiente Then
                 boton.Text = "Confirmar corte"
                 boton.CommandName = "ConfirmarCorte"
                 boton.CommandArgument = idDetalle
@@ -427,7 +468,9 @@ Partial Class wfPedidoUnitario
             End If
         End If
 
-        If estado IsNot Nothing Then estado.CssClass = ClaseEstadoDetalle(accion, comprado, sinPieza)
+        If estado IsNot Nothing Then
+            estado.CssClass = ClaseEstadoDetalle(accion, comprado, estadoPieza, hayStock:=Object.Equals(ValorColumna(fila.Row, "hay_stock"), True))
+        End If
     End Sub
 
     Protected Sub grvDetalles_PageIndexChanging(sender As Object, e As GridViewPageEventArgs)
@@ -445,9 +488,7 @@ Partial Class wfPedidoUnitario
         If fila Is Nothing Then Return
 
         Select Case e.CommandName
-            Case "ConfirmarCorte"
-                ConfirmarCorte(fila)
-            Case "UsarStock"
+            Case "ConfirmarCorte", "UsarStock"
                 UsarStock(fila)
             Case "ItemRoto"
                 MarcarRoto(fila)
@@ -462,117 +503,29 @@ Partial Class wfPedidoUnitario
         Return Nothing
     End Function
 
-    Private Sub ConfirmarCorte(fila As DataRow)
-        Dim idPieza As Integer = Convert.ToInt32(fila("id_pieza"))
-        If idPieza <= 0 Then
-            MostrarMensaje("El material no tiene una pieza asignada para cortar.", "mensaje-error")
-            Return
-        End If
-
-        Try
-            Dim retazos As DataTable = objPieza.Cortar(idPieza,
-                                                       MedidaONull(fila("ancho")),
-                                                       MedidaONull(fila("alto")),
-                                                       MedidaONull(fila("largo")),
-                                                       IdUsuarioONull(), IdPedidoONull(), 10D)
-            objPedido.ResolverDetalle(Convert.ToInt32(fila("id_detalle")))
-            RecargarTodo()
-
-            Dim texto As String = "Corte registrado."
-            If retazos IsNot Nothing AndAlso retazos.Rows.Count > 0 Then
-                texto &= " Retazos generados:"
-                For Each r As DataRow In retazos.Rows
-                    texto &= " Pieza #" & Server.HtmlEncode(TextoDe(r("id_pieza"))) & ": " &
-                             Server.HtmlEncode(TextoMedida(r("ancho_cm"), r("alto_cm"), r("largo_cm"))) & ";"
-                Next
-                texto = texto.TrimEnd(";"c) & "."
-            End If
-            MostrarMensaje(texto, "mensaje-ok")
-        Catch ex As Exception
-            MostrarMensaje(ex.Message, "mensaje-error")
-        End Try
-    End Sub
-
-    ' El pedido pudo registrarse antes de que existiera stock, o la compra posterior
-    ' no se enlazó porque la medida comprada era mayor (por ejemplo 50x50 para 23x25).
-    ' Igual que en el escritorio se busca una pieza que sirva y se corta si hace falta.
     Private Sub UsarStock(fila As DataRow)
-        Dim idDetalle As Integer = Convert.ToInt32(fila("id_detalle"))
-        Dim idVariante As Integer = Convert.ToInt32(fila("id_variante"))
-        If idVariante <= 0 Then
-            MostrarMensaje("El material no tiene una variante de producto válida.", "mensaje-error")
-            Return
-        End If
-
-        Dim ancho As Decimal? = MedidaONull(fila("ancho"))
-        Dim alto As Decimal? = MedidaONull(fila("alto"))
-        Dim largo As Decimal? = MedidaONull(fila("largo"))
-        Dim cajas As Integer = Entero(fila("cajas"))
-
         Try
-            Dim disponibles As DataTable = objPieza.BuscarDisponibles(idVariante, ancho, alto, largo)
-            If disponibles Is Nothing OrElse disponibles.Rows.Count = 0 Then
-                MostrarMensaje("No hay piezas disponibles para esta medida. Use Comprar Ahora.", "mensaje-info")
+            Dim resultado As DataTable = objPedido.UsarStockDetalle(IdPedido, Entero(fila("id_detalle")), IdUsuarioConectado)
+            If resultado.Rows.Count = 0 Then
+                MostrarMensaje("Actualice el pedido para comprobar el estado del material.", "mensaje-info")
                 Return
             End If
 
-            Dim pieza As DataRow = disponibles.Rows(0)
-            Dim idPieza As Integer = Convert.ToInt32(pieza("id_pieza"))
-            Dim texto As String = ""
-
-            If ancho.HasValue AndAlso (alto.HasValue OrElse largo.HasValue) AndAlso MedidaExacta(pieza, ancho, alto, largo) Then
-                ' La pieza ya tiene la medida pedida: se entrega entera.
-                objPieza.MarcarVendida(idPieza, IdUsuarioONull(), IdPedidoONull())
-                texto = "Se usó la pieza #" & idPieza.ToString() & " del inventario."
+            Dim procesada As DataRow = resultado.Rows(0)
+            Dim idPieza As Integer = Entero(procesada("id_pieza"))
+            Dim texto As String
+            If idPieza <= 0 Then
+                texto = "Se descontaron " & Entero(procesada("cajas")).ToString() & " del stock."
+            ElseIf CBool(procesada("cortada")) Then
+                texto = "Se cortó la pieza #" & idPieza.ToString() & ". " & TextoRetazos(Entero(procesada("retazos"))) & "."
             Else
-                Dim retazos As DataTable = objPieza.Cortar(idPieza, ancho, alto, largo,
-                                                           IdUsuarioONull(), IdPedidoONull(), 10D)
-                texto = "Se cortó la pieza #" & idPieza.ToString() & "."
-                If retazos IsNot Nothing AndAlso retazos.Rows.Count > 0 Then
-                    texto &= " Retazos:"
-                    For Each r As DataRow In retazos.Rows
-                        texto &= " #" & Server.HtmlEncode(TextoDe(r("id_pieza"))) & ": " &
-                                 Server.HtmlEncode(TextoMedida(r("ancho_cm"), r("alto_cm"), r("largo_cm"))) & ";"
-                    Next
-                    texto = texto.TrimEnd(";"c) & "."
-                End If
+                texto = "Se usó la pieza #" & idPieza.ToString() & " del inventario sin cortarla."
             End If
-
-            ' Materiales que se entregan por caja/unidad: consumir tantas piezas como cajas.
-            If cajas > 1 AndAlso Not ancho.HasValue AndAlso Not largo.HasValue Then
-                Dim usadas As Integer = 1
-                For i As Integer = 1 To disponibles.Rows.Count - 1
-                    If usadas >= cajas Then Exit For
-                    objPieza.MarcarVendida(Convert.ToInt32(disponibles.Rows(i)("id_pieza")),
-                                           IdUsuarioONull(), IdPedidoONull())
-                    usadas += 1
-                Next
-                texto &= " Piezas usadas: " & usadas.ToString() & " de " & cajas.ToString() & "."
-            End If
-
-            objPedido.ResolverDetalle(idDetalle)
-            RecargarTodo()
             MostrarMensaje(texto, "mensaje-ok")
         Catch ex As Exception
-            MostrarMensaje(ex.Message, "mensaje-error")
+            MostrarMensaje(Server.HtmlEncode(ex.Message), "mensaje-error")
         End Try
     End Sub
-
-    Private Function MedidaExacta(pieza As DataRow, ancho As Decimal?, alto As Decimal?, largo As Decimal?) As Boolean
-        Const tolerancia As Decimal = 0.01D
-        Dim pa As Decimal = DecimalDe(pieza("ancho_cm"))
-        Dim pb As Decimal = DecimalDe(pieza("alto_cm"))
-        Dim pl As Decimal = DecimalDe(pieza("largo_cm"))
-
-        If largo.HasValue AndAlso largo.Value > 0D Then
-            Return Math.Abs(pl - largo.Value) <= tolerancia
-        End If
-        If ancho.HasValue AndAlso ancho.Value > 0D AndAlso alto.HasValue AndAlso alto.Value > 0D Then
-            Return (Math.Abs(pa - ancho.Value) <= tolerancia AndAlso Math.Abs(pb - alto.Value) <= tolerancia) OrElse
-                   (Math.Abs(pa - alto.Value) <= tolerancia AndAlso Math.Abs(pb - ancho.Value) <= tolerancia)
-        End If
-        Return False
-    End Function
 
     ' URL de la compra con la medida ya precargada. Se usa desde un HyperLink
     ' con Target="_blank" para no perder el pedido en la pestaña actual.
@@ -750,27 +703,62 @@ Partial Class wfPedidoUnitario
 
     ' ------------------------- Utilidades -------------------------
 
-    Private Function EstadoVisual(accion As String, comprado As Boolean) As String
+    Private Function EstadoVisual(d As DataRow, accion As String, comprado As Boolean, hayStock As Boolean) As String
+        If TextoDe(ValorColumna(d, "pieza_estado")) = "CONSUMIDA" Then Return "En inventario · corte realizado"
         Select Case accion
             Case "USA_EXISTENTE"
+                If comprado Then Return "En inventario · compra registrada"
+                If TextoDe(ValorColumna(d, "pieza_estado")) = "VENDIDA" Then Return "En inventario · pieza utilizada"
                 Return "En inventario"
             Case "CORTA_PIEZA"
-                Return "Cortar retazo"
+                Return "Corte pendiente"
             Case Else
+                If hayStock Then
+                    If Entero(ValorColumna(d, "stock_pieza")) > 0 AndAlso Entero(ValorColumna(d, "stock_exacto")) = 0 Then
+                        Return "En inventario · requiere corte"
+                    End If
+                    Return "En inventario · por asignar"
+                End If
                 Return If(comprado, "Comprado", "Comprar nuevo")
         End Select
     End Function
 
-    Private Function PiezaTexto(d As DataRow, accion As String) As String
-        If Not IsDBNull(d("pieza_usada")) AndAlso Convert.ToInt32(d("pieza_usada")) > 0 Then
+    Private Function PiezaTexto(d As DataRow, accion As String, hayStock As Boolean) As String
+        Dim pieza As Integer = Entero(d("pieza_usada"))
+        If pieza > 0 Then
+            Dim texto As String = "#" & pieza.ToString()
             Dim medidas As String = MedidaPieza(d)
-            If accion = "CORTA_PIEZA" Then
-                Return "#" & d("pieza_usada").ToString() & " de " & medidas
+            If medidas <> "" Then texto &= " · " & medidas
+            If TextoDe(ValorColumna(d, "pieza_estado")) = "CONSUMIDA" Then
+                texto &= " · " & TextoRetazos(Entero(ValorColumna(d, "retazos")))
             End If
-            Return "#" & d("pieza_usada").ToString() & ", " & medidas
+            Dim compra As Integer = Entero(ValorColumna(d, "id_compra"))
+            If compra > 0 Then texto &= " · Compra #" & compra.ToString()
+            Return texto
         End If
-        If accion = "COMPRA_NUEVA" Then Return "No hay stock registrado"
-        Return ""
+
+        If accion = "COMPRA_NUEVA" Then
+            If hayStock Then
+                Dim stockPieza As Integer = Entero(ValorColumna(d, "stock_pieza"))
+                If stockPieza > 0 Then Return "Pieza disponible #" & stockPieza.ToString()
+                Return "Stock disponible: " & Entero(ValorColumna(d, "stock_cajas")).ToString()
+            End If
+            Return "No hay stock para esta medida o cantidad"
+        End If
+
+        Dim cajas As Integer = Entero(d("cantidad_cajas"))
+        If cajas > 0 Then Return "Cantidad usada: " & cajas.ToString()
+        Return "Sin referencia de pieza"
+    End Function
+
+    Private Function TextoRetazos(cantidad As Integer) As String
+        If cantidad = 0 Then Return "Sin retazo útil"
+        If cantidad = 1 Then Return "1 retazo generado"
+        Return cantidad.ToString() & " retazos generados"
+    End Function
+
+    Private Function ValorColumna(fila As DataRow, nombre As String) As Object
+        Return If(fila.Table.Columns.Contains(nombre), fila(nombre), DBNull.Value)
     End Function
 
     Private Function MedidaPieza(d As DataRow) As String
@@ -805,15 +793,6 @@ Partial Class wfPedidoUnitario
         Return ""
     End Function
 
-    Private Function TextoMedida(ancho As Object, alto As Object, largo As Object) As String
-        Dim l As Decimal = DecimalDe(largo)
-        If l > 0D Then Return FormatoMedida(l) & " cm"
-        Dim a As Decimal = DecimalDe(ancho)
-        Dim b As Decimal = DecimalDe(alto)
-        If a > 0D AndAlso b > 0D Then Return FormatoMedida(a) & " x " & FormatoMedida(b) & " cm"
-        Return ""
-    End Function
-
     Private Function FormatoMedida(valor As Decimal) As String
         Return valor.ToString("0.###", CultureInfo.InvariantCulture)
     End Function
@@ -829,6 +808,7 @@ Partial Class wfPedidoUnitario
 
     Private Function DecimalDe(valor As Object) As Decimal
         If valor Is Nothing OrElse IsDBNull(valor) Then Return 0D
+        If TypeOf valor Is Decimal Then Return CDec(valor)
         Dim resultado As Decimal = 0D
         If Decimal.TryParse(valor.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, resultado) Then Return resultado
         Return 0D
@@ -861,10 +841,6 @@ Partial Class wfPedidoUnitario
         Return If(IdUsuarioConectado > 0, CType(IdUsuarioConectado, Integer?), Nothing)
     End Function
 
-    Private Function IdPedidoONull() As Integer?
-        Return If(IdPedido > 0, CType(IdPedido, Integer?), Nothing)
-    End Function
-
     Private Function ClaseEstado(estado As String) As String
         Select Case estado
             Case "PAGADO"
@@ -881,11 +857,9 @@ Partial Class wfPedidoUnitario
     End Function
 
     ' Misma paleta que wfListadoPedidos aplicada al Estado de cada material.
-    Private Function ClaseEstadoDetalle(accion As String, comprado As Boolean, sinPieza As Boolean) As String
-        If accion = "USA_EXISTENTE" Then Return "estado-pagado"
-        If accion = "CORTA_PIEZA" Then Return "estado-parcial"
-        If comprado AndAlso Not sinPieza Then Return "estado-pagado"
-        If comprado Then Return "estado-parcial"
+    Private Function ClaseEstadoDetalle(accion As String, comprado As Boolean, estadoPieza As String, hayStock As Boolean) As String
+        If accion = "USA_EXISTENTE" OrElse estadoPieza = "CONSUMIDA" Then Return "estado-pagado"
+        If accion = "CORTA_PIEZA" OrElse hayStock OrElse comprado Then Return "estado-parcial"
         Return "estado-pendiente"
     End Function
 

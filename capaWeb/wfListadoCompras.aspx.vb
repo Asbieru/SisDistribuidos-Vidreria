@@ -41,6 +41,7 @@ Partial Class wfListadoCompras
         Dim desde As Date
         Dim hasta As Date
         If txtDesde.Text = "" AndAlso txtHasta.Text = "" Then
+            grvCompras.PageIndex = 0
             CargarListado(txtProveedor.Text.Trim(), Nothing, Nothing)
         ElseIf Not Date.TryParseExact(txtDesde.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, desde) OrElse
                Not Date.TryParseExact(txtHasta.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, hasta) Then
@@ -48,6 +49,7 @@ Partial Class wfListadoCompras
         ElseIf desde > hasta Then
             lblMensaje.Text = "La fecha Desde no puede ser posterior a Hasta."
         Else
+            grvCompras.PageIndex = 0
             CargarListado(txtProveedor.Text.Trim(), desde, hasta)
         End If
     End Sub
@@ -57,7 +59,15 @@ Partial Class wfListadoCompras
         txtProveedor.Text = ""
         txtDesde.Text = ""
         txtHasta.Text = ""
+        grvCompras.PageIndex = 0
         CargarListado("", Nothing, Nothing)
+    End Sub
+
+    Protected Sub grvCompras_PageIndexChanging(sender As Object, e As GridViewPageEventArgs)
+        If Not autorizado Then Return
+        grvCompras.PageIndex = e.NewPageIndex
+        CargarListado(Convert.ToString(ViewState("proveedorAplicado")),
+                       CType(ViewState("desdeAplicado"), Date?), CType(ViewState("hastaAplicado"), Date?))
     End Sub
 
     Private Sub CargarListado(proveedor As String, desde As Date?, hasta As Date?)
@@ -80,6 +90,9 @@ Partial Class wfListadoCompras
 
             grvCompras.DataSource = resultados
             grvCompras.DataBind()
+            ViewState("proveedorAplicado") = proveedor
+            ViewState("desdeAplicado") = desde
+            ViewState("hastaAplicado") = hasta
 
             If resultados.Rows.Count = 0 Then
                 lblResumen.CssClass = "mensaje-info"

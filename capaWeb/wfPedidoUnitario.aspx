@@ -47,7 +47,7 @@
                         <asp:TemplateField HeaderText="Nombre del Item">
                             <ItemTemplate><%# Eval("nombre") %></ItemTemplate>
                         </asp:TemplateField>
-                        <asp:BoundField DataField="pieza" HeaderText="Pieza exacta en stock" />
+                        <asp:BoundField DataField="pieza" HeaderText="Pieza o stock" />
                         <asp:TemplateField HeaderText="Estado">
                             <ItemTemplate>
                                 <asp:Label ID="lblEstadoDetalle" runat="server" Text='<%# Eval("estado") %>' />
@@ -89,6 +89,7 @@
                 Text="Terminar pedido" OnClick="btnTerminarPedido_Click" CausesValidation="False"
                 OnClientClick="return confirm('¿Marcar todo el pedido como terminado (entregado/instalado)? El pago es independiente.');" />
             <asp:HyperLink ID="lnkPagar" runat="server" CssClass="boton boton-secundario">Registrar Pago</asp:HyperLink>
+            <asp:HyperLink ID="lnkActualizar" runat="server" CssClass="boton boton-secundario">Actualizar pedido</asp:HyperLink>
             <asp:HyperLink ID="lnkVolver" runat="server" NavigateUrl="~/wfListadoPedidos.aspx"
                 CssClass="boton boton-secundario">Volver al listado</asp:HyperLink>
         </div>

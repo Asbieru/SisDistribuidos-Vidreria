@@ -10,6 +10,10 @@ Imports System.Web.Script.Serialization
 Partial Class wfLogin
     Inherits System.Web.UI.Page
 
+    Private Const MaxIntentosLogin As Integer = 3
+    Private Const DuracionBloqueoLogin As Integer = 10
+    Private Const ClaveBloqueoLogin As String = "loginBloqueadoHastaUtc"
+
     ' La Site Key se usa desde el markup para cargar el script de reCAPTCHA.
     Protected ReadOnly Property RecaptchaSiteKey As String
         Get
@@ -37,6 +41,34 @@ Partial Class wfLogin
                 Response.Redirect("~/wfInicio.aspx")
             End If
         End If
+    End Sub
+
+    Private Function SegundosBloqueoLogin() As Integer
+        Dim bloqueoHasta As Object = Session(ClaveBloqueoLogin)
+        If Not TypeOf bloqueoHasta Is Date Then Return 0
+
+        Dim segundos As Double = (CType(bloqueoHasta, Date) - DateTime.UtcNow).TotalSeconds
+        Return Math.Max(0, CInt(Math.Ceiling(segundos)))
+    End Function
+
+    Protected Sub Page_PreRender(sender As Object, e As EventArgs) Handles Me.PreRender
+        Dim segundos As Integer = SegundosBloqueoLogin()
+        lblBloqueoLogin.Visible = segundos > 0
+        If segundos > 0 Then
+            lblBloqueoLogin.Attributes("data-segundos") = segundos.ToString(CultureInfo.InvariantCulture)
+            lblBloqueoLogin.Text = "Inicio de sesión bloqueado. Podrá volver a intentar en " &
+                                  If(segundos = 1, "1 segundo.", segundos.ToString() & " segundos.")
+        End If
+
+        ' El bloqueo temporal solo cambia el HTML. El evento valida el plazo en el servidor.
+        For Each control As WebControl In New WebControl() {txtUsuario, txtContrasena, btnIngresar}
+            control.Attributes.Remove("disabled")
+            control.Attributes.Remove("data-bloqueo-login")
+            If segundos > 0 AndAlso control.Enabled Then
+                control.Attributes("disabled") = "disabled"
+                control.Attributes("data-bloqueo-login") = "true"
+            End If
+        Next
     End Sub
 
     Private Function ValidarRecaptcha(ByRef mensajeError As String) As Boolean
@@ -149,6 +181,12 @@ Partial Class wfLogin
     Protected Sub btnIngresar_Click(sender As Object, e As EventArgs)
         Try
             lblMensaje.CssClass = "mensaje-error"
+            If SegundosBloqueoLogin() > 0 Then
+                hfRecaptchaToken.Value = ""
+                lblMensaje.Text = ""
+                Return
+            End If
+            Session.Remove(ClaveBloqueoLogin)
 
             Dim mensajeCaptcha As String = ""
             If Not ValidarRecaptcha(mensajeCaptcha) Then
@@ -170,14 +208,11 @@ Partial Class wfLogin
                 Return
             End If
 
-            Dim intentos As Integer = 3
+            Dim intentos As Integer = MaxIntentosLogin
             If Session("intentosLogin") IsNot Nothing Then
                 intentos = Convert.ToInt32(Session("intentosLogin"))
             End If
-            If intentos <= 0 Then
-                lblMensaje.Text = "Demasiados intentos fallidos. Contacte al administrador del sistema."
-                Return
-            End If
+            If intentos <= 0 Then intentos = MaxIntentosLogin
 
             If Not objUsuario.validarNombreUsuario(usuario) Then
                 lblMensaje.Text = "Usuario no encontrado."
@@ -195,7 +230,7 @@ Partial Class wfLogin
                 Dim idUsuario As Integer = objUsuario.obtenerIDUsuario(usuario)
                 Session("idUsuario") = idUsuario
                 Session("usuario") = usuario
-                Session("intentosLogin") = 3
+                Session.Remove("intentosLogin")
                 Session("usuarioCambio") = Nothing
                 Session("permisos") = Nothing
 
@@ -226,9 +261,15 @@ Partial Class wfLogin
                 Return
             Else
                 intentos -= 1
-                Session("intentosLogin") = intentos
-                lblMensaje.Text = "Contraseña incorrecta. Intentos restantes: " & intentos.ToString()
-                txtContrasena.Focus()
+                If intentos = 0 Then
+                    Session(ClaveBloqueoLogin) = DateTime.UtcNow.AddSeconds(DuracionBloqueoLogin)
+                    Session.Remove("intentosLogin")
+                    lblMensaje.Text = ""
+                Else
+                    Session("intentosLogin") = intentos
+                    lblMensaje.Text = "Contraseña incorrecta. Intentos restantes: " & intentos.ToString()
+                    txtContrasena.Focus()
+                End If
             End If
         Catch ex As Exception
             lblMensaje.CssClass = "mensaje-error"

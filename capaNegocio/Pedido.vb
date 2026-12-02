@@ -102,24 +102,139 @@ Public Class Pedido
             "order by pi.id_item")
     End Function
 
-    ' Lineas de material de un item, con el nombre del producto y la pieza asociada
+    Private Const PiezaCompatible As String =
+        "((pd.largo_cm > 0 AND ip.largo_cm >= pd.largo_cm) OR " &
+        "(pd.ancho_cm > 0 AND pd.alto_cm > 0 AND ((ip.ancho_cm >= pd.ancho_cm AND ip.alto_cm >= pd.alto_cm) OR " &
+        "(ip.ancho_cm >= pd.alto_cm AND ip.alto_cm >= pd.ancho_cm))))"
+
+    Private Const PiezaExacta As String =
+        "CASE WHEN pd.largo_cm > 0 AND ABS(ip.largo_cm - pd.largo_cm) <= 0.01 THEN 1 " &
+        "WHEN pd.ancho_cm > 0 AND pd.alto_cm > 0 AND " &
+        "((ABS(ip.ancho_cm - pd.ancho_cm) <= 0.01 AND ABS(ip.alto_cm - pd.alto_cm) <= 0.01) OR " &
+        "(ABS(ip.ancho_cm - pd.alto_cm) <= 0.01 AND ABS(ip.alto_cm - pd.ancho_cm) <= 0.01)) THEN 1 ELSE 0 END"
+
+    ' Lineas de material de un item, con la pieza usada y las existencias actuales.
     Public Function ListarDetallesDeItem(idItem As Integer) As DataTable
-        Return objMan.listarComando(
+        Return objMan.consultarConParametros(
             "select pd.id_detalle, v.producto as material, v.unidad_costo, " &
             "pd.ancho_cm, pd.alto_cm, pd.largo_cm, pd.cantidad_cajas, " &
             "pd.accion, pd.subtotal, pd.id_variante, pd.id_compra_detalle, " &
             "ip.id_pieza as pieza_usada, ip.ancho_cm as pieza_ancho, " &
-            "ip.alto_cm as pieza_alto, ip.largo_cm as pieza_largo, ip.origen as pieza_origen " &
+            "ip.alto_cm as pieza_alto, ip.largo_cm as pieza_largo, ip.origen as pieza_origen, " &
+            "ip.estado as pieza_estado, cd.id_compra, disponible.id_pieza as stock_pieza, disponible.exacta as stock_exacto, " &
+            "ISNULL(ic.stock_cajas, 0) as stock_cajas, " &
+            "(SELECT COUNT(*) FROM dbo.inventario_piezas r WHERE r.id_pieza_origen = ip.id_pieza AND r.origen = 'RETAZO') AS retazos " &
             "from pedido_detalle pd " &
             "inner join vw_inv_variantes v on v.id_variante = pd.id_variante " &
             "left join inventario_piezas ip on ip.id_pieza = pd.id_pieza " &
-            "where pd.id_item = " & idItem & " and pd.estado = 'ACTIVO' " &
-            "order by pd.id_detalle")
+            "left join dbo.compra_detalle cd on cd.id_compra_detalle = pd.id_compra_detalle " &
+            "left join dbo.inventario_cajas ic on ic.id_variante = pd.id_variante AND pd.cantidad_cajas > 0 " &
+            "OUTER APPLY (SELECT TOP (1) ip.id_pieza, " & PiezaExacta & " as exacta " &
+            "FROM dbo.inventario_piezas ip WHERE pd.accion = 'COMPRA_NUEVA' AND pd.id_pieza IS NULL " &
+            "AND ip.id_variante = pd.id_variante AND ip.estado = 'DISPONIBLE' AND " & PiezaCompatible &
+            " ORDER BY exacta DESC, ip.ancho_cm * ip.alto_cm, ip.largo_cm, ip.id_pieza) disponible " &
+            "where pd.id_item = @id AND pd.estado = 'ACTIVO' order by pd.id_detalle",
+            New Dictionary(Of String, Object) From {{"id", idItem}})
+    End Function
+
+    Public Function UsarStockDetalle(idPedido As Integer, idDetalle As Integer, idUsuario As Integer?) As DataTable
+        Dim sql As String = "
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    DECLARE @variante INT, @pieza INT, @compraDetalle INT, @exacta BIT,
+            @ancho DECIMAL(9,3), @alto DECIMAL(9,3), @largo DECIMAL(9,3), @cajas INT;
+
+    SELECT @variante = pd.id_variante, @pieza = pd.id_pieza, @cajas = pd.cantidad_cajas,
+           @ancho = NULLIF(pd.ancho_cm, 0), @alto = NULLIF(pd.alto_cm, 0), @largo = NULLIF(pd.largo_cm, 0)
+    FROM dbo.pedido_detalle pd WITH (UPDLOCK, HOLDLOCK)
+    INNER JOIN dbo.pedido_item pi WITH (UPDLOCK, HOLDLOCK) ON pi.id_item = pd.id_item
+    INNER JOIN dbo.pedidos p WITH (UPDLOCK, HOLDLOCK) ON p.id_pedido = pi.id_pedido
+    WHERE pd.id_detalle = @detalle AND p.id_pedido = @pedido AND p.estado <> 'CANCELADO'
+      AND pi.estado NOT IN ('CANCELADO', 'COMPLETADO') AND pd.estado = 'ACTIVO'
+      AND (pd.accion = 'COMPRA_NUEVA' AND pd.id_pieza IS NULL OR pd.accion = 'CORTA_PIEZA');
+
+    IF @variante IS NULL
+        THROW 50410, 'El material ya se atendió o no está disponible para usar stock.', 1;
+
+    IF @cajas > 0
+    BEGIN
+        EXEC dbo.sp_inv_mover_cajas @id_variante=@variante, @tipo='SALIDA',
+            @cantidad=@cajas, @motivo='VENTA', @id_usuario=@usuario, @id_pedido=@pedido;
+        SET @exacta = 1;
+    END
+    ELSE
+    BEGIN
+        IF @pieza IS NULL
+        BEGIN
+            SELECT TOP (1) @pieza = ip.id_pieza, @compraDetalle = ip.id_compra_detalle,
+                   @exacta = " & PiezaExacta & "
+            FROM dbo.inventario_piezas ip WITH (UPDLOCK, HOLDLOCK)
+            CROSS JOIN dbo.pedido_detalle pd
+            WHERE pd.id_detalle = @detalle AND ip.id_variante = @variante AND ip.estado = 'DISPONIBLE'
+              AND " & PiezaCompatible & "
+            ORDER BY " & PiezaExacta & " DESC, ip.ancho_cm * ip.alto_cm, ip.largo_cm, ip.id_pieza;
+        END
+        ELSE
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM dbo.inventario_piezas WITH (UPDLOCK, HOLDLOCK)
+                           WHERE id_pieza = @pieza AND id_variante = @variante AND estado IN ('DISPONIBLE', 'RESERVADA'))
+                THROW 50411, 'La pieza asignada ya fue procesada.', 1;
+            SET @exacta = 0;
+        END;
+
+        IF @pieza IS NULL
+            THROW 50412, 'No hay piezas disponibles para esta medida.', 1;
+
+        IF @exacta = 1
+            EXEC dbo.sp_inv_cambiar_estado_pieza @id_pieza=@pieza, @estado='VENDIDA', @id_usuario=@usuario, @id_pedido=@pedido;
+        ELSE
+            EXEC dbo.sp_inv_cortar_pieza @id_pieza=@pieza, @ancho_corte=@ancho,
+                @alto_corte=@alto, @largo_corte=@largo, @id_usuario=@usuario, @id_pedido=@pedido;
+    END;
+
+    UPDATE dbo.pedido_detalle
+    SET accion = 'USA_EXISTENTE', id_pieza = @pieza, id_compra_detalle = COALESCE(id_compra_detalle, @compraDetalle)
+    WHERE id_detalle = @detalle;
+
+    DECLARE @retazos INT = 0;
+    IF @exacta = 0
+        SELECT @retazos = COUNT(*) FROM dbo.inventario_piezas WHERE id_pieza_origen = @pieza AND origen = 'RETAZO';
+    COMMIT TRANSACTION;
+    SELECT @pieza AS id_pieza, @cajas AS cajas, CONVERT(bit, CASE WHEN @exacta = 0 THEN 1 ELSE 0 END) AS cortada,
+           @retazos AS retazos;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;"
+
+        ' Los SP de inventario también devuelven resultados. Leer hasta la confirmación de la transacción.
+        Dim conexion As New clsConectaBD()
+        Using cn As SqlConnection = conexion.miConexion
+            Using cmd As New SqlCommand(sql, cn)
+                cmd.Parameters.Add("@pedido", SqlDbType.Int).Value = idPedido
+                cmd.Parameters.Add("@detalle", SqlDbType.Int).Value = idDetalle
+                cmd.Parameters.Add("@usuario", SqlDbType.Int).Value = If(idUsuario.HasValue, CObj(idUsuario.Value), DBNull.Value)
+                conexion.abrirconexion()
+                Using adaptador As New SqlDataAdapter(cmd)
+                    Dim resultado As New DataSet()
+                    adaptador.Fill(resultado)
+                    If resultado.Tables.Count = 0 Then Throw New InvalidOperationException("No se confirmó el uso de stock.")
+                    Dim confirmacion As DataTable = resultado.Tables(resultado.Tables.Count - 1)
+                    If Not confirmacion.Columns.Contains("cortada") Then Throw New InvalidOperationException("No se confirmó el uso de stock.")
+                    Return confirmacion
+                End Using
+            End Using
+        End Using
     End Function
 
     ' Marca una linea de material como resuelta (p.ej. despues de confirmar el corte)
     Public Sub ResolverDetalle(idDetalle As Integer)
-        objMan.ejecutarComando("update pedido_detalle set accion='USA_EXISTENTE', id_pieza=NULL where id_detalle=" & idDetalle)
+        objMan.ejecutarConParametros("UPDATE dbo.pedido_detalle SET accion = 'USA_EXISTENTE' WHERE id_detalle = @id AND estado = 'ACTIVO'",
+            New Dictionary(Of String, Object) From {{"id", idDetalle}})
     End Sub
 
     ' Marca la linea (detalle) como rota: la pieza usada pasa a DEFECTUOSA, la linea
@@ -170,8 +285,13 @@ Public Class Pedido
 
     ' Promueve a EN_PROCESO los items cuyos detalles ya estan todos a mano
     Public Sub RecalcularEstados(idPedido As Integer)
-        Dim parametros As New Dictionary(Of String, Object) From {{"id_pedido", idPedido}}
-        objMan.ejecutarProcedimiento("sp_ped_recalcular_estados", parametros)
+        objMan.ejecutarConParametros(
+            "UPDATE pi SET estado = 'EN_PROCESO' FROM dbo.pedido_item pi " &
+            "WHERE pi.id_pedido = @id AND pi.estado = 'PENDIENTE' " &
+            "AND EXISTS (SELECT 1 FROM dbo.pedido_detalle pd WHERE pd.id_item = pi.id_item AND pd.estado = 'ACTIVO') " &
+            "AND NOT EXISTS (SELECT 1 FROM dbo.pedido_detalle pd WHERE pd.id_item = pi.id_item AND pd.estado = 'ACTIVO' " &
+            "AND pd.accion <> 'USA_EXISTENTE' AND pd.id_pieza IS NULL AND pd.id_compra_detalle IS NULL)",
+            New Dictionary(Of String, Object) From {{"id", idPedido}})
     End Sub
 
     Public Function TarifaSugerida(anchoCm As Decimal, altoCm As Decimal) As (aluminio As Decimal, silicona As Decimal)

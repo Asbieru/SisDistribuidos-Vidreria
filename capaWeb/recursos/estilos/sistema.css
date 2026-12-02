@@ -366,12 +366,12 @@ table.pagina {
 
 /* Titulo plegable de las secciones (por ejemplo, reglas de importes). */
 .seccion-toggle {
-    display: block;
-    width: 100%;
-    color: inherit;
-    text-align: left;
-    text-decoration: none;
+    margin: 0;
     cursor: pointer;
+}
+
+.regla-seccion[open] > .seccion-toggle {
+    margin-bottom: 12px;
 }
 
 .seccion-toggle:hover {

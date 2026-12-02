@@ -8,25 +8,11 @@ Partial Class wfReglasImportesPedido
     Private ReadOnly objPedido As New Pedido()
     Private reglas As DataTable
 
-    ' Claves "concepto|tipo" de las secciones que el usuario dejo ocultas.
-    Private ReadOnly Property SeccionesCerradas As List(Of String)
-        Get
-            Dim lista As List(Of String) = TryCast(ViewState("seccionesCerradas"), List(Of String))
-            If lista Is Nothing Then
-                lista = New List(Of String)()
-                ViewState("seccionesCerradas") = lista
-            End If
-            Return lista
-        End Get
-    End Property
-
-    Private Shared Function ClaveSeccion(concepto As String, tipo As String) As String
-        Return concepto & "|" & tipo
-    End Function
-
-    Private Function SeccionAbierta(concepto As String, tipo As String) As Boolean
-        Return Not SeccionesCerradas.Contains(ClaveSeccion(concepto, tipo))
-    End Function
+    Private Class BorradorRegla
+        Public Maximo As String
+        Public Importe As String
+        Public ClaveOriginal As DataKey
+    End Class
 
     Protected Sub Page_Init(sender As Object, e As EventArgs) Handles Me.Init
         ViewStateUserKey = Session.SessionID
@@ -57,53 +43,17 @@ Partial Class wfReglasImportesPedido
 
         Dim concepto As String = Convert.ToString(DataBinder.Eval(e.Item.DataItem, "Concepto"))
         Dim tipo As String = Convert.ToString(DataBinder.Eval(e.Item.DataItem, "Tipo"))
-        Dim material As String = Convert.ToString(DataBinder.Eval(e.Item.DataItem, "Material"))
-        Dim abierta As Boolean = SeccionAbierta(concepto, tipo)
-
-        Dim enlace As LinkButton = DirectCast(e.Item.FindControl("lnkAlternar"), LinkButton)
-        Dim contenido As Panel = DirectCast(e.Item.FindControl("pnlContenido"), Panel)
-        enlace.Text = material & If(abierta, "  ▾", "  ▸")
-        enlace.ToolTip = If(abierta, "Ocultar " & material, "Mostrar " & material)
-        enlace.Attributes("aria-expanded") = If(abierta, "true", "false")
-        contenido.Visible = abierta
-
         Dim grilla As GridView = DirectCast(e.Item.FindControl("grvReglas"), GridView)
-        If reglas IsNot Nothing AndAlso reglas.Rows.Count > 0 Then
-            grilla.DataSource = New DataView(reglas, "concepto = '" & concepto & "' AND tipo = '" & tipo & "'",
-                                             "maximo_material", DataViewRowState.CurrentRows)
-        End If
-        grilla.DataBind()
+        EnlazarSeccion(grilla, reglas, concepto, tipo)
     End Sub
 
     Protected Sub rptSecciones_ItemCommand(sender As Object, e As RepeaterCommandEventArgs)
-        If e.CommandName = "AlternarSeccion" Then
-            Dim grupo As String() = Convert.ToString(e.CommandArgument).Split("|"c)
-            If grupo.Length = 3 Then
-                Dim clave As String = ClaveSeccion(grupo(0), grupo(1))
-                Dim contenido As Panel = DirectCast(e.Item.FindControl("pnlContenido"), Panel)
-                Dim enlace As LinkButton = DirectCast(e.Item.FindControl("lnkAlternar"), LinkButton)
-                Dim abrir As Boolean = Not contenido.Visible
-
-                ' Se alterna en el momento, sin recargar las reglas, para no
-                ' perder los importes que el usuario este escribiendo.
-                If abrir Then
-                    SeccionesCerradas.Remove(clave)
-                Else
-                    SeccionesCerradas.Add(clave)
-                End If
-
-                contenido.Visible = abrir
-                enlace.Text = grupo(2) & If(abrir, "  ▾", "  ▸")
-                enlace.ToolTip = If(abrir, "Ocultar " & grupo(2), "Mostrar " & grupo(2))
-                enlace.Attributes("aria-expanded") = If(abrir, "true", "false")
-            End If
-            Return
-        End If
-
         If e.CommandName <> "AgregarRegla" Then Return
         Dim grupoAgregar As String() = Convert.ToString(e.CommandArgument).Split("|"c)
+        If grupoAgregar.Length <> 2 Then Return
         Dim cambio As New CambioReglaPedido With {.Concepto = grupoAgregar(0), .Tipo = grupoAgregar(1)}
-        GuardarCambio(cambio, DirectCast(e.Item.FindControl("txtNuevoMaximo"), TextBox),
+        GuardarCambio(DirectCast(e.Item.FindControl("grvReglas"), GridView), cambio,
+                       DirectCast(e.Item.FindControl("txtNuevoMaximo"), TextBox),
                        DirectCast(e.Item.FindControl("txtNuevoImporte"), TextBox))
     End Sub
 
@@ -111,19 +61,22 @@ Partial Class wfReglasImportesPedido
         If e.CommandName <> "GuardarRegla" AndAlso e.CommandName <> "QuitarRegla" Then Return
 
         Dim grilla As GridView = DirectCast(sender, GridView)
-        Dim fila As GridViewRow = DirectCast(DirectCast(e.CommandSource, Control).NamingContainer, GridViewRow)
-        Dim clave As DataKey = grilla.DataKeys(fila.RowIndex)
+        Dim indice As Integer
+        If Not Integer.TryParse(Convert.ToString(e.CommandArgument), indice) OrElse
+           indice < 0 OrElse indice >= grilla.Rows.Count Then Return
+        Dim fila As GridViewRow = grilla.Rows(indice)
+        Dim clave As DataKey = grilla.DataKeys(indice)
         Dim cambio As New CambioReglaPedido With {
             .Id = Convert.ToInt32(clave("id_regla")),
             .Version = Convert.ToBase64String(DirectCast(clave("version_fila"), Byte())),
             .Concepto = Convert.ToString(clave("concepto")),
             .Tipo = Convert.ToString(clave("tipo")),
             .Eliminar = e.CommandName = "QuitarRegla"}
-        GuardarCambio(cambio, DirectCast(fila.FindControl("txtMaximo"), TextBox),
+        GuardarCambio(grilla, cambio, DirectCast(fila.FindControl("txtMaximo"), TextBox),
                        DirectCast(fila.FindControl("txtImporte"), TextBox))
     End Sub
 
-    Private Sub GuardarCambio(cambio As CambioReglaPedido, maximo As TextBox, importe As TextBox)
+    Private Sub GuardarCambio(grilla As GridView, cambio As CambioReglaPedido, maximo As TextBox, importe As TextBox)
         If Not cambio.Eliminar Then
             Dim maximoValor As Decimal
             Dim importeValor As Decimal
@@ -138,11 +91,82 @@ Partial Class wfReglasImportesPedido
 
         Try
             objPedido.CambiarReglaImporte(cambio)
-            MostrarMensaje(If(cambio.Eliminar, "Regla eliminada.", "Regla guardada."), "mensaje-ok")
-            CargarReglas()
         Catch ex As Exception
-            MostrarMensaje(ex.Message, "mensaje-error")
+            If ex.Message.IndexOf("La regla cambió.", StringComparison.OrdinalIgnoreCase) >= 0 AndAlso
+               ActualizarSeccion(grilla, cambio) Then
+                MostrarMensaje("La regla cambió en otra sesión. Se cargaron los datos actuales de esa fila.", "mensaje-info")
+            Else
+                MostrarMensaje(ex.Message, "mensaje-error")
+            End If
+            Return
         End Try
+
+        If cambio.Id = 0 Then
+            maximo.Text = ""
+            importe.Text = ""
+        End If
+        Dim mensaje As String = If(cambio.Eliminar, "Regla eliminada.", "Regla guardada.")
+        If ActualizarSeccion(grilla, cambio) Then
+            MostrarMensaje(mensaje, "mensaje-ok")
+        Else
+            MostrarMensaje(mensaje & " No se pudo actualizar la tabla. Recargue la página antes de volver a operar.", "mensaje-info")
+        End If
+    End Sub
+
+    Private Function ActualizarSeccion(grilla As GridView, cambio As CambioReglaPedido) As Boolean
+        Try
+            Dim datos As DataTable = objPedido.ListarReglasImportes()
+            Dim borradores As New Dictionary(Of Integer, BorradorRegla)()
+            For Each fila As GridViewRow In grilla.Rows
+                Dim clave As DataKey = grilla.DataKeys(fila.RowIndex)
+                Dim id As Integer = Convert.ToInt32(clave("id_regla"))
+                If id = cambio.Id Then Continue For
+
+                Dim maximo As String = DirectCast(fila.FindControl("txtMaximo"), TextBox).Text
+                Dim importe As String = DirectCast(fila.FindControl("txtImporte"), TextBox).Text
+                If maximo = CDec(clave("maximo_material")).ToString("0.00") AndAlso
+                   importe = CDec(clave("importe")).ToString("0.00") Then Continue For
+
+                borradores.Add(id, New BorradorRegla With {.Maximo = maximo, .Importe = importe, .ClaveOriginal = clave})
+            Next
+            EnlazarSeccion(grilla, datos, cambio.Concepto, cambio.Tipo, borradores)
+            Return True
+        Catch ex As Exception
+            Return False
+        End Try
+    End Function
+
+    Private Sub EnlazarSeccion(grilla As GridView, datos As DataTable, concepto As String, tipo As String,
+                                Optional borradores As Dictionary(Of Integer, BorradorRegla) = Nothing)
+        Dim seccion As DataTable = datos
+        If datos.Rows.Count > 0 Then
+            seccion = New DataView(datos, "concepto = '" & concepto & "' AND tipo = '" & tipo & "'",
+                                   "maximo_material", DataViewRowState.CurrentRows).ToTable()
+        End If
+
+        If borradores IsNot Nothing Then
+            For Each fila As DataRow In seccion.Rows
+                Dim borrador As BorradorRegla = Nothing
+                If Not borradores.TryGetValue(Convert.ToInt32(fila("id_regla")), borrador) Then Continue For
+
+                ' Conservar la versión de la edición original para detectar cambios simultáneos al guardar.
+                fila("version_fila") = borrador.ClaveOriginal("version_fila")
+                fila("maximo_material") = borrador.ClaveOriginal("maximo_material")
+                fila("importe") = borrador.ClaveOriginal("importe")
+            Next
+        End If
+
+        grilla.DataSource = seccion
+        grilla.DataBind()
+
+        If borradores Is Nothing Then Return
+        For Each fila As GridViewRow In grilla.Rows
+            Dim borrador As BorradorRegla = Nothing
+            Dim id As Integer = Convert.ToInt32(grilla.DataKeys(fila.RowIndex)("id_regla"))
+            If Not borradores.TryGetValue(id, borrador) Then Continue For
+            DirectCast(fila.FindControl("txtMaximo"), TextBox).Text = borrador.Maximo
+            DirectCast(fila.FindControl("txtImporte"), TextBox).Text = borrador.Importe
+        Next
     End Sub
 
     Private Shared Function LeerImporte(texto As String, ByRef valor As Decimal) As Boolean

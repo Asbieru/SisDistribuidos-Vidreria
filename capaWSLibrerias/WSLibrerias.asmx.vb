@@ -377,7 +377,7 @@ Public Class WSLibrerias
         {"Proveedor", "Listar,Buscar,Obtener,Insertar,Actualizar,DocumentoCoincidente,TieneCompras,Eliminar,ValidarDatos"},
         {"Producto", "Listar,ListarPorCategoria,ListarTodos,Obtener,ObtenerIdPorTipoColor,ExisteProducto,Insertar,Actualizar,Eliminar,CambiarEstado,Inactivar,TieneVariantes,TarifaSugerida"},
         {"Pedido", "Obtener,Listar,ListarDetallado,CambiarEstado,ActualizarEstadoPago,ListarItems,ListarDetalles,ListarItemsDetallado,ListarDetallesDeItem,ResolverDetalle,MarcarItemRoto,CancelarItem,Cancelar,Terminar,TerminarItem,RecalcularEstados,TarifaSugerida,ListarReglasImportes,Registrar"},
-        {"WSLibrerias", "CambiarReglaImporte"},
+        {"WSLibrerias", "CambiarReglaImporte,UsarStockDetalle"},
         {"Pago", "ListarPorPedido,ListarPorPago,ListarDetallesPorPedido,RegistrarDetalle,TotalPagado,TotalDevuelto,TotalVuelto,UltimoMonto,ActualizarDetalle,EliminarDetalle,Insertar,InsertarDetallePago,RegistrarPagoConVuelto,ActualizarPagoConVuelto,EliminarPagoConVuelto,RegistrarDevolucion"},
         {"Compra", "Listar,ListarPorFecha,ObtenerCompra,ObtenerDetalleParaEditar,GuardarCompra,EliminarCompra,CalcularImportes"},
         {"Inventario", "ListarResumen,ContarBajoMinimo,ListarVariantes,ListarTodasLasVariantes,ActualizarStockMinimo,ListarMovimientos,EsVidrio"},
@@ -454,6 +454,17 @@ Public Class WSLibrerias
         Catch ex As Exception
             Throw New SoapException(ex.Message, SoapException.ServerFaultCode)
         End Try
+    End Function
+
+    Public Function UsarStockDetalle(contenido As String, fecha As Long, firma As String) As DataTable
+        If Not FirmaReglasPedido.Validar("stock-pedido:" & contenido, fecha, firma) Then
+            Throw New UnauthorizedAccessException("La solicitud de uso de stock no está autorizada.")
+        End If
+        Dim datos As Integer() = New JavaScriptSerializer().Deserialize(Of Integer())(contenido)
+        If datos Is Nothing OrElse datos.Length <> 3 OrElse datos(0) <= 0 OrElse datos(1) <= 0 OrElse datos(2) <= 0 Then
+            Throw New ArgumentException("Faltan los datos del pedido o del usuario.")
+        End If
+        Return objPedido.UsarStockDetalle(datos(0), datos(1), datos(2))
     End Function
 
     Public Sub CambiarReglaImporte(contenido As String, fecha As Long, firma As String)

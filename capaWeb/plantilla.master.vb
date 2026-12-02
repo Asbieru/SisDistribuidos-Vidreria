@@ -129,7 +129,7 @@ Partial Class plantilla
         Select Case pagina
             Case "wfregistrarcompras.aspx", "wflistadocompras.aspx", "wfregistrarproveedores.aspx"
                 Return Tiene("COMPRAS")
-            Case "wfregistrarpedido.aspx"
+            Case "wfregistrarpedido.aspx", "wfpedidounitario.aspx"
                 Return Tiene("PEDIDOS")
             Case "wfreglasimportespedido.aspx"
                 Return PuedeConfigurarImportesPedido()

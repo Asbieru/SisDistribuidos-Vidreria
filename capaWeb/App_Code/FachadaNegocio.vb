@@ -326,6 +326,14 @@ Public Class Pedido
         Return ServicioWeb.Tabla(ServicioWeb.Ejecutar("Pedido", "ListarDetallesDeItem", New Object() {idItem}))
     End Function
 
+    Public Function UsarStockDetalle(idPedido As Integer, idDetalle As Integer, idUsuario As Integer) As DataTable
+        Dim contenido As String = New System.Web.Script.Serialization.JavaScriptSerializer().Serialize(
+            New Integer() {idPedido, idDetalle, idUsuario})
+        Dim fecha As Long = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+        Dim firma As String = FirmaReglasPedido.Firmar("stock-pedido:" & contenido, fecha)
+        Return ServicioWeb.Tabla(ServicioWeb.Ejecutar("WSLibrerias", "UsarStockDetalle", New Object() {contenido, fecha, firma}))
+    End Function
+
     Public Sub ResolverDetalle(idDetalle As Integer)
         ServicioWeb.Ejecutar("Pedido", "ResolverDetalle", New Object() {idDetalle})
     End Sub

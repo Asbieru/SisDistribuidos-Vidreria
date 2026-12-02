@@ -73,6 +73,9 @@ Partial Class wfRegistrarCompras
             PrepararNuevaCompra()
             CargarListado()
             CargarDesdeConsulta()
+            Dim aviso As String = TryCast(Session("avisoCompraGuardada"), String)
+            Session.Remove("avisoCompraGuardada")
+            If aviso IsNot Nothing Then MostrarMensaje(aviso, "mensaje-ok")
         End If
 
         ActualizarCamposVariante()
@@ -518,15 +521,13 @@ Partial Class wfRegistrarCompras
             idProveedor)
 
 
-            PrepararNuevaCompra()
-            grvCompras.PageIndex = 0
-            CargarListado()
-
             Dim mensaje As String = If(modificando,
                 "Compra modificada correctamente. ID: ",
                 "Compra registrada correctamente. ID: ")
-            MostrarMensaje(mensaje & id.ToString(), "mensaje-ok")
-        Catch ex As ExceptionS
+            Session("avisoCompraGuardada") = mensaje & id.ToString()
+            Response.Redirect("~/wfRegistrarCompras.aspx", False)
+            Context.ApplicationInstance.CompleteRequest()
+        Catch ex As Exception
             MostrarMensaje(ex.Message, "mensaje-error")
         Finally
             btnGuardar.Enabled = True
@@ -694,6 +695,9 @@ Partial Class wfRegistrarCompras
 
     Private Sub CargarListado()
         Try
+            Dim dt As DataTable = objCompra.Listar()
+            If dt Is Nothing Then dt = New DataTable()
+
             ' Solo las 50 compras mas recientes.
             Dim recortado As Boolean = False
             If dt.Rows.Count > 50 Then

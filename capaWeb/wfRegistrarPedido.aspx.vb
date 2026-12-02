@@ -17,6 +17,7 @@ Partial Class wfRegistrarPedido
     Private reglasImportes As DataTable
 
     Private Const TOLERANCIA_CM As Decimal = 0.01D
+    Private Const VENTANA_ESPESOR_MINIMO_CM As Decimal = 0.5D
     Private Const VENTANA_ANCHO_MINIMO_CM As Decimal = 105D
     Private Const VENTANA_ALERO_CM As Decimal = 35D
     Private Const VENTANA_ALERO_ALTO_MINIMO_CM As Decimal = 90D
@@ -70,20 +71,6 @@ Partial Class wfRegistrarPedido
         End Get
         Set(value As DataTable)
             ViewState("productosPedido") = value
-        End Set
-    End Property
-
-    Private Property Espesores As List(Of Decimal)
-        Get
-            Dim lista As List(Of Decimal) = TryCast(ViewState("espesoresPedido"), List(Of Decimal))
-            If lista Is Nothing Then
-                lista = New List(Of Decimal)()
-                ViewState("espesoresPedido") = lista
-            End If
-            Return lista
-        End Get
-        Set(value As List(Of Decimal))
-            ViewState("espesoresPedido") = value
         End Set
     End Property
 
@@ -143,8 +130,6 @@ Partial Class wfRegistrarPedido
     Private Sub PrepararCombos()
         ConfigurarBusqueda(txtCliente, "dlClientes", "Escriba para buscar un cliente")
         ConfigurarBusqueda(txtProducto, "dlProductos", "Escriba para buscar un producto")
-        ConfigurarBusqueda(txtEspesor, "dlEspesores", "Escriba para buscar un espesor")
-        ConfigurarBusqueda(txtColorAluminio, "dlColores", "Escriba para buscar un color")
     End Sub
 
     Private Sub ConfigurarBusqueda(caja As TextBox, idLista As String, aviso As String)
@@ -158,30 +143,11 @@ Partial Class wfRegistrarPedido
     Private Sub SincronizarCombos()
         SincronizarCombo(txtCliente, ddlCliente)
         SincronizarCombo(txtProducto, ddlProducto)
-        SincronizarComboNumerico(txtEspesor, ddlEspesor)
-        SincronizarCombo(txtColorAluminio, ddlColorAluminio)
     End Sub
 
-    ' El espesor se escribe con punto o con coma (0.3 / 0,30).
-    Private Sub SincronizarComboNumerico(caja As TextBox, combo As DropDownList)
-        If combo.Items.Count = 0 Then Return
-        Dim texto As String = If(caja.Text, "").Trim()
-        If texto.Length = 0 Then
-            combo.SelectedIndex = 0
-            Return
-        End If
-
-        Dim valor As Decimal
-        If TryParseDecimal(texto, valor) Then
-            For i As Integer = 0 To combo.Items.Count - 1
-                Dim valorItem As Decimal
-                If TryParseDecimal(combo.Items(i).Value, valorItem) AndAlso valorItem = valor Then
-                    combo.SelectedIndex = i
-                    Return
-                End If
-            Next
-        End If
-        SincronizarCombo(caja, combo)
+    Private Sub SeleccionarEspesor(valor As Decimal)
+        Dim opcion As ListItem = ddlEspesor.Items.FindByValue(valor.ToString("0.####", CultureInfo.InvariantCulture))
+        If opcion IsNot Nothing Then ddlEspesor.SelectedValue = opcion.Value
     End Sub
 
     Private Sub SincronizarCombo(caja As TextBox, combo As DropDownList)
@@ -340,22 +306,20 @@ Partial Class wfRegistrarPedido
     End Sub
 
     Private Sub CargarEspesores(idProducto As Integer)
-        Espesores = New List(Of Decimal)()
         ddlEspesor.Items.Clear()
         ddlEspesor.Items.Add(New ListItem("(Seleccione un espesor)", ""))
-        txtEspesor.Text = ""
-
         If idProducto <= 0 Then Return
+
+        Dim minimo As Decimal = If(TipoSeleccionado() = "VENTANA", VENTANA_ESPESOR_MINIMO_CM, 0D)
         Try
-            Espesores = objVariante.ListarEspesoresPorProducto(idProducto)
+            For Each espesor As Decimal In objVariante.ListarEspesoresPorProducto(idProducto)
+                If espesor <= 0D OrElse espesor < minimo Then Continue For
+                Dim texto As String = espesor.ToString("0.####", CultureInfo.InvariantCulture)
+                ddlEspesor.Items.Add(New ListItem(texto, texto))
+            Next
         Catch ex As Exception
             MostrarMensajeItem(ex.Message, "mensaje-error")
         End Try
-
-        For Each espesor As Decimal In Espesores
-            Dim texto As String = espesor.ToString("0.##", CultureInfo.InvariantCulture)
-            ddlEspesor.Items.Add(New ListItem(texto, espesor.ToString("0.####", CultureInfo.InvariantCulture)))
-        Next
     End Sub
 
     Private Sub CargarColoresAluminio()
@@ -370,7 +334,6 @@ Partial Class wfRegistrarPedido
         For Each color As String In ColoresAluminio
             ddlColorAluminio.Items.Add(New ListItem(color, color))
         Next
-        txtColorAluminio.Text = ""
     End Sub
 
     ' ------------------------- Eventos de los combos -------------------------
@@ -391,12 +354,10 @@ Partial Class wfRegistrarPedido
     End Sub
 
     Protected Sub ddlEspesor_SelectedIndexChanged(sender As Object, e As EventArgs)
-        SincronizarComboNumerico(txtEspesor, ddlEspesor)
         CalcularVistaItem(True)
     End Sub
 
     Protected Sub ddlColorAluminio_SelectedIndexChanged(sender As Object, e As EventArgs)
-        SincronizarCombo(txtColorAluminio, ddlColorAluminio)
         CalcularVistaItem(True)
     End Sub
 
@@ -421,12 +382,10 @@ Partial Class wfRegistrarPedido
 
     Private Function EspesorSeleccionado() As Decimal?
         Dim valor As Decimal
-        If TryParseDecimal(ddlEspesor.SelectedValue, valor) AndAlso valor > 0D Then Return valor
-
-        ' Si el usuario escribio el espesor pero aun no se disparo el postback
-        ' del combo oculto, se toma directamente del cuadro de texto.
-        If TryParseDecimal(txtEspesor.Text, valor) AndAlso valor > 0D Then Return valor
-        Return Nothing
+        If Not Decimal.TryParse(ddlEspesor.SelectedValue, NumberStyles.AllowDecimalPoint,
+                                CultureInfo.InvariantCulture, valor) OrElse valor <= 0D Then Return Nothing
+        If TipoSeleccionado() = "VENTANA" AndAlso valor < VENTANA_ESPESOR_MINIMO_CM Then Return Nothing
+        Return valor
     End Function
 
     ' ------------------------- Calculos automaticos -------------------------
@@ -444,6 +403,7 @@ Partial Class wfRegistrarPedido
         EstablecerFila(filaAlto2, esVidrio AndAlso chbAlto2.Checked)
         EstablecerFila(filaLargo, esAluminio)
         EstablecerFila(filaEspesor, esVidrio OrElse esVentana)
+        lblAyudaEspesor.Text = If(esVentana, "Espesor mínimo para ventanas: 0.5 cm.", "Se carga según el producto elegido.")
         EstablecerFila(filaColor, esVentana)
         EstablecerFila(filaVentanaAncho, esVentana)
         EstablecerFila(filaAnchoArriba, esVentana)
@@ -674,6 +634,11 @@ Partial Class wfRegistrarPedido
             Return
         End If
 
+        If tipo = "VENTANA" AndAlso Not EspesorSeleccionado().HasValue Then
+            MostrarMensajeItem("Seleccione un espesor de vidrio de al menos 0.5 cm para la ventana.", "mensaje-error")
+            Return
+        End If
+
         Dim materiales As Decimal = LeerImporteItem(txtPrecioMateriales.Text)
         Dim extras As Decimal = LeerImporteItem(txtExtra.Text)
         Dim manoObra As Decimal = LeerImporteItem(txtManoObra.Text)
@@ -788,10 +753,6 @@ Partial Class wfRegistrarPedido
                 End If
 
                 espesor = EspesorSeleccionado()
-                If Not espesor.HasValue OrElse espesor.Value <= 0D Then
-                    MostrarMensajeItem("Seleccione el espesor de vidrio.", "mensaje-error")
-                    Return
-                End If
                 color = ddlColorAluminio.SelectedValue
                 If color = "" Then
                     MostrarMensajeItem("Seleccione el color de aluminio.", "mensaje-error")
@@ -1000,25 +961,10 @@ Partial Class wfRegistrarPedido
         CargarEspesores(idProducto)
 
         Dim espesorItem As Decimal? = ADecimalNulo(fila("espesor"))
-        If espesorItem.HasValue Then
-            For Each item As ListItem In ddlEspesor.Items
-                Dim valorItem As Decimal
-                If TryParseDecimal(item.Value, valorItem) AndAlso valorItem = espesorItem.Value Then
-                    ddlEspesor.SelectedValue = item.Value
-                    Exit For
-                End If
-            Next
-        End If
-        txtEspesor.Text = If(ddlEspesor.SelectedIndex >= 0, ddlEspesor.SelectedItem.Text, "")
+        If espesorItem.HasValue Then SeleccionarEspesor(espesorItem.Value)
 
-        Dim colorItem As String = ValorTexto(fila("color"))
-        For Each item As ListItem In ddlColorAluminio.Items
-            If item.Value = colorItem Then
-                ddlColorAluminio.SelectedValue = item.Value
-                Exit For
-            End If
-        Next
-        txtColorAluminio.Text = If(ddlColorAluminio.SelectedIndex >= 0, ddlColorAluminio.SelectedItem.Text, "")
+        Dim colorItem As ListItem = ddlColorAluminio.Items.FindByValue(ValorTexto(fila("color")))
+        ddlColorAluminio.SelectedIndex = If(colorItem Is Nothing, 0, ddlColorAluminio.Items.IndexOf(colorItem))
 
         chbAncho2.Checked = Convert.ToBoolean(fila("tres_ancho")) AndAlso TipoSeleccionado() <> "VENTANA"
         chbAlto2.Checked = Convert.ToBoolean(fila("tres_alto")) AndAlso TipoSeleccionado() <> "VENTANA"
@@ -1135,9 +1081,14 @@ Partial Class wfRegistrarPedido
         Try
             Dim lista As New List(Of ItemPedidoDTO)()
             For Each fila As DataRow In dt.Rows
+                Dim tipo As String = ValorTexto(fila("tipo"))
+                If tipo = "VENTANA" AndAlso ADecimalNulo(fila("espesor")).GetValueOrDefault() < VENTANA_ESPESOR_MINIMO_CM Then
+                    MostrarMensaje("Actualice el espesor de las ventanas a 0.5 cm o más antes de guardar.", "mensaje-error")
+                    Return
+                End If
                 Dim idModelo As Integer? = AEnteroNulo(fila("id_modelo"))
                 Dim item As New ItemPedidoDTO With {
-                    .Tipo = ValorTexto(fila("tipo")),
+                    .Tipo = tipo,
                     .Etiqueta = ValorTexto(fila("etiqueta")),
                     .PrecioMateriales = Convert.ToDecimal(fila("precio_materiales")),
                     .CostoExtra = Convert.ToDecimal(fila("costo_extra")),
@@ -1178,7 +1129,6 @@ Partial Class wfRegistrarPedido
         CargarProductos("VIDRIO", "")
         CargarEspesores(0)
         If ddlColorAluminio.Items.Count > 0 Then ddlColorAluminio.SelectedIndex = 0
-        txtColorAluminio.Text = ""
 
         LimpiarEntradaItem()
         EnlazarItems()
@@ -1369,8 +1319,11 @@ Partial Class wfRegistrarPedido
                 End If
             End If
 
-            AsignarSiViene("espesor", txtEspesor)
-            SincronizarComboNumerico(txtEspesor, ddlEspesor)
+            Dim espesorCotizado As Decimal
+            Dim textoEspesor As String = If(Request.QueryString("espesor"), "").Trim().Replace(","c, "."c)
+            If Decimal.TryParse(textoEspesor, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, espesorCotizado) Then
+                SeleccionarEspesor(espesorCotizado)
+            End If
             AsignarSiViene("ancho", txtAncho)
             AsignarSiViene("alto", txtAlto)
             AsignarSiViene("largo", txtLargo)
@@ -1392,7 +1345,6 @@ Partial Class wfRegistrarPedido
                 For Each item As ListItem In ddlColorAluminio.Items
                     If item.Value.Equals(color, StringComparison.OrdinalIgnoreCase) Then
                         ddlColorAluminio.SelectedValue = item.Value
-                        txtColorAluminio.Text = item.Text
                         Exit For
                     End If
                 Next
